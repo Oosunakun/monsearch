@@ -19,6 +19,7 @@ jobs:
     outputs:
       artifact-id: ${{ steps.artifact.outputs.artifact-id }}
       build-info: ${{ steps.release-artifact.outputs.build-info }}
+      pages-inputs: ${{ steps.pages-inputs.outputs.sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +77,16 @@ jobs:
         id: release-artifact
         run: node --experimental-strip-types dev/verifyReleaseArtifact.ts
 
+      - name: Build and verify consent region Function
+        run: ./node_modules/.bin/wrangler pages functions build functions --outdir "$RUNNER_TEMP/consent-functions"
+
+      - name: Record verified Pages inputs
+        id: pages-inputs
+        run: |
+          set -euo pipefail
+          sha=$(node scripts/verify-pages-inputs.mjs)
+          printf 'sha256=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
       - name: Verify tracked inputs are unchanged
         run: |
           git diff --exit-code
@@ -132,6 +143,15 @@ jobs:
         env:
           EXPECTED_BUILD_INFO: ${{ needs.quality.outputs.build-info }}
         run: node --experimental-strip-types dev/verifyReleaseArtifact.ts
+      - name: Verify downloaded Pages inputs
+        env:
+          EXPECTED_PAGES_INPUTS: ${{ needs.quality.outputs.pages-inputs }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_PAGES_INPUTS" =~ ^[0-9a-f]{64}$ ]]
+          sha=$(node scripts/verify-pages-inputs.mjs)
+          [[ "$sha" == "$EXPECTED_PAGES_INPUTS" ]]
+
       - name: Verify deployment identity and branch tip
         env:
           GH_TOKEN: ${{ github.token }}

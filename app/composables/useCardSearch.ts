@@ -6,7 +6,9 @@ import { prepareCardSearch, runCardSearch } from '~~/shared/cardSearch/runner'
 import { normalizeClientSearchQuery } from '~~/shared/cardSearch/clientQuery'
 import type { ClientSearchQuery } from '~~/shared/cardSearch/clientQuery'
 
-export const useCardSearch = (query: Readonly<Ref<LocationQuery>>) => {
+export const useCardSearch = (
+  query: Readonly<Ref<LocationQuery>>, onSearchStart?: (requestId: number) => ((count: number) => void) | undefined,
+) => {
   const page = ref(1)
   const perPage = ref<CardSearchPerPage>(20)
   const sort = ref<CardSearchSortKey>('id')
@@ -19,12 +21,14 @@ export const useCardSearch = (query: Readonly<Ref<LocationQuery>>) => {
   let disposed = false
   let generation = 0
   let lastRequestKey: string | undefined
+  let lastSearchKey: string | undefined
+  let lastRequestWasSearch = false
 
   type ApiQuery = ClientSearchQuery
   const makeRequest = (): ApiQuery => ({ ...query.value, page: String(page.value), perPage: String(perPage.value), sort: sort.value, order: order.value })
   const requestKey = (request: ApiQuery) => JSON.stringify(Object.keys(request).sort().map(key =>
     [key, request[key] === undefined ? ['undefined'] : ['value', request[key]]]))
-  const execute = async (request: ApiQuery = makeRequest()) => {
+  const execute = async (request: ApiQuery = makeRequest(), isRetry = false) => {
     if (!ready.value || disposed) return
     const currentGeneration = ++generation
     const intentKey = requestKey(makeRequest())
@@ -32,6 +36,13 @@ export const useCardSearch = (query: Readonly<Ref<LocationQuery>>) => {
     const matchesRequest = () => isCurrent() && requestKey(makeRequest()) === intentKey
     lastRequestKey = intentKey
     lastRequest = { ...request }
+    const searchKey = requestKey(query.value)
+    lastRequestWasSearch = searchKey !== lastSearchKey || (isRetry && lastRequestWasSearch)
+    lastSearchKey = searchKey
+    let report: ((count: number) => void) | undefined
+    try {
+      if (lastRequestWasSearch) report = onSearchStart?.(currentGeneration)
+    } catch { /* 計測のみを破棄 */ }
     status.value = 'pending'; error.value = undefined
     try {
       const sources = await loadCardSearchDataset()
@@ -42,13 +53,16 @@ export const useCardSearch = (query: Readonly<Ref<LocationQuery>>) => {
       // 検索による表示条件の補正を、新しいユーザー操作として再送しない。
       const responseKey = lastRequestKey = requestKey(makeRequest())
       await nextTick()
-      if (isCurrent() && requestKey(makeRequest()) === responseKey) status.value = 'success'
+      if (isCurrent() && requestKey(makeRequest()) === responseKey) {
+        status.value = 'success'
+        try { report?.(response.totalCount) } catch { /* 計測のみを破棄 */ }
+      }
     } catch (cause) {
       if (!matchesRequest()) return
       error.value = cause; status.value = 'error'
     }
   }
-  const retry = () => execute(lastRequest ?? makeRequest())
+  const retry = () => execute(lastRequest ?? makeRequest(), true)
 
   onScopeDispose(() => { disposed = true; generation++ })
   if (import.meta.client) onNuxtReady(() => {

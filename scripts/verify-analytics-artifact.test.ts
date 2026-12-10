@@ -21,3 +21,18 @@ describe('GA4 artifact監査', () => {
     expect(() => verifyAnalyticsArtifact(html(false) + '<script src="https://www.googletagmanager.com/gtag/js"></script>', {})).toThrow()
   })
 })
+
+describe('対象の静的通信抑止', () => {
+  it.each([
+    '<iframe src="https://calendar.google.com/calendar/embed"></iframe>',
+    '<link rel="preconnect" href="https://www.google-analytics.com">',
+    "<link rel='dns-prefetch' href='//calendar.google.com'>",
+    '<link rel=modulepreload href=//www.googletagmanager.com/gtag/js>',
+  ])('生成HTML内の先行通信を拒否する %s', element => {
+    expect(() => verifyAnalyticsArtifact(html(false) + element, {})).toThrow()
+  })
+  it('既存の明示的なCalendarリンクは許可する', () => {
+    expect(verifyAnalyticsArtifact(html(false) + '<a href="https://calendar.google.com/calendar/embed">Calendar</a>', {}))
+      .toEqual({ enabled: false })
+  })
+})

@@ -43,6 +43,19 @@ export default defineNuxtConfig({
     handler: createCardsJsonHandler(fileURLToPath(new URL('./app/utils/mockData/items/cards.json', import.meta.url)))
   }],
   hooks: {
+    'build:manifest'(manifest) {
+      // Nuxt generates prefetch hints even for dynamic imports. Consent owns this load.
+      const entries = Object.entries(manifest)
+      const modules = entries.filter(([key, asset]) =>
+        key.includes('/cmp-ui.ts') || asset.src?.includes('/cmp-ui.ts'))
+      const files = new Set(modules.flatMap(([, asset]) => [asset.file, ...(asset.css ?? [])]))
+      for (const [, asset] of entries) {
+        if (files.has(asset.file) || asset.file.startsWith('cmp-ui.')) {
+          asset.preload = false
+          asset.prefetch = false
+        }
+      }
+    },
     ready(nuxt) {
       nuxt.hook('build:before', () => requireDistributionSha(buildInfo.commitSha, nuxt.options))
     },

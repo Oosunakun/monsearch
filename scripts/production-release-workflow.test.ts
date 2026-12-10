@@ -90,3 +90,9 @@ describe('R34 Workflowの認証・条件・Summary契約', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+it('配信前に品質JobのFunctions・静的ファイル指紋を照合する', () => {
+  expect(deploy).toContain('EXPECTED_PAGES_INPUTS: ${{ needs.quality.outputs.pages-inputs }}')
+  expect(deploy).toContain('node scripts/verify-pages-inputs.mjs')
+  expect(deploy.indexOf('Verify downloaded Pages inputs')).toBeLessThan(deploy.indexOf('Deploy to Cloudflare Pages'))
+})
