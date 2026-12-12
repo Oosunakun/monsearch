@@ -46,3 +46,7 @@ Production相当ではテスト用IDとレスポンス差し替えを使用し�
 - 実環境のCookie削除範囲、Google実タグの自動イベント・ping・beacon、実際のGA4受信・標準データ除去は未確認。保存不能のまま利用者が手動再読み込みした場合の旧許可と、撤回前に開始済みの通信は残存リスク。
 - 実Pages Functions、配信・Access経路・地域判定・無料枠の実挙動は未確認。地域API障害はローカル模擬で確認した。
 - T028〜T034完了、全38件中34件完了。T035〜T038、実環境QA、公開承認、Issue完了は保留。
+
+## Human Review承認とProduction公開前の残件
+
+HumanはPhase 7（T028〜T034）のローカル最終検証結果を承認した。過去の検証結果は上記のとおり。Aboutの文章表現・英語対応はHumanが別途最終調整を予定している。現時点のAboutを維持してPreviewの機能確認を優先し、最終調整・確認はProduction公開承認前の残件とする。[T035 Preview配信・Human QA計画](t035-preview-plan.md)
