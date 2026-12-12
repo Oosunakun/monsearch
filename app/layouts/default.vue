@@ -5,8 +5,10 @@ import { UI_COLORS } from '~~/app/utils/constants/colors'
 import { useDisplay } from 'vuetify'
 import { LAYOUT_SIDEBAR, LAYOUT_HEADER} from '~~/app/types/ui/layout'
 import AppNavigationDrawer from '~~/app/components/layout/AppNavigationDrawer.vue'
+import ConsentSettingsAccess from '~~/app/components/layout/ConsentSettingsAccess.vue'
 
 const { mdAndUp, mobile } = useDisplay()
+const { $consent } = useNuxtApp()
 
 // PC(md以上)なら表示、モバイルなら非表示で開始
 const drawer = ref(mdAndUp.value)
@@ -67,6 +69,7 @@ watch(mdAndUp, (isDesktop) => {
     <v-main class="bg-background" d-flex flex-column style="min-height: 100vh;">
       <v-container fluid class="pa-4">
         <slot></slot>
+        <ConsentSettingsAccess :consent="$consent" />
       </v-container>
     </v-main>
   </v-app>

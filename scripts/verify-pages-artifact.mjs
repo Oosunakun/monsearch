@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { verifyAnalyticsArtifact } from './verify-analytics-artifact.mjs'
+import { isCmpAsset, verifyAnalyticsArtifact, verifyConsentMarkup } from './verify-analytics-artifact.mjs'
+import { verifyConsentRoutes } from './verify-pages-inputs.mjs'
 import { verifyBuildInfoArtifact } from './verify-build-info-artifact.mjs'
 
 const productionOrigin = 'https://monsearch.gifumoko.net'
@@ -21,7 +22,7 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
   assert(siteUrl === '' || siteUrl === productionOrigin, 'siteUrlは未設定または確定Production originに限る')
   assert(existsSync(output), '生成成果物が存在しない')
   assert(!lstatSync(output).isSymbolicLink(), '出力rootのsymlinkは禁止')
-  assert(!existsSync(resolve(source, 'functions')), '作業rootのfunctionsは静的Pages配信に含めない')
+  verifyConsentRoutes(readFileSync(resolve(output, '_routes.json'), 'utf8'))
 
   const files = []
   const visit = folder => {
@@ -31,7 +32,8 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
       const parts = name.split('/')
       assert(!lstatSync(full).isSymbolicLink(), `symlinkは禁止: ${name}`)
       assert(!parts.some(part => part.startsWith('.') || ['node_modules', 'server', 'functions', 'api', 'tests', 'fixtures', 'specs', 'docs', 'scripts'].includes(part)), `開発/サーバー資産: ${name}`)
-      assert(!/(?:^|\/)(?:_worker\.js(?:\/|$)|_routes\.json$|package(?:-lock)?\.json$)|\.(?:map|ts|vue|md|log|pem|key|toml|ya?ml)$/i.test(name), `配信対象外: ${name}`)
+      assert(!/(?:^|\/)(?:_worker\.js(?:\/|$)|package(?:-lock)?\.json$)|\.(?:map|ts|vue|md|log|pem|key|toml|ya?ml)$/i.test(name), `配信対象外: ${name}`)
+      assert(!parts.includes('_routes.json') || name === '_routes.json', '地域APIのルート設定は公開rootのみ')
       assert(name.startsWith('_nuxt/') || !/\.[cm]js$/i.test(name), `サーバーscript: ${name}`)
       if (entry.isDirectory()) visit(full)
       else {
@@ -47,7 +49,7 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
   const read = name => readFileSync(resolve(output, name))
   const copyChecks = [
     ['app/utils/mockData/items/cards.json', 'data/cards.json'],
-    ...['third-party-notices.txt', 'favicon.ico', 'images/meta/ogp.png', '_headers', 'robots.txt', 'sitemap.xml'].map(name => [`public/${name}`, name]),
+    ...['third-party-notices.txt', 'favicon.ico', 'images/meta/ogp.png', '_headers', 'robots.txt', 'sitemap.xml', '_routes.json'].map(name => [`public/${name}`, name]),
   ].map(([input, name]) => {
     const expected = hash(readFileSync(resolve(source, input)))
     assert.equal(hash(read(name)), expected, `コピー不一致: ${name}`)
@@ -68,6 +70,11 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
   const routes = [...routeBlock.matchAll(/['"]([^'"]+)['"]/g)].map(([, route]) => route)
   assert.deepEqual([...routes].sort(), [...indexableRoutes, '/cards'].sort(), '現行8ページと監査契約の差異はReviewが必要')
 
+  const cmpAssets = new Set(files.filter(({ path }) => path.startsWith('_nuxt/') && /\.(?:js|css)$/.test(path)
+    && isCmpAsset(read(path).toString())).map(({ path }) => path))
+  assert([...cmpAssets].some(path => path.endsWith('.js')) && [...cmpAssets].some(path => path.endsWith('.css')),
+    'CMP専用のJSとCSSを特定できない')
+
   const checkAssets = (html, file) => {
     const refs = [...tags(html, 'script').map(tag => tag.src), ...tags(html, 'link').map(tag => tag.href), ...tags(html, 'img').map(tag => tag.src)].filter(Boolean)
     for (const ref of refs) {
@@ -75,6 +82,7 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
       const pathname = decodeURIComponent(ref.split(/[?#]/)[0])
       const target = pathname.startsWith('/') ? resolve(output, `.${pathname}`) : resolve(dirname(resolve(output, file)), pathname)
       const local = relative(output, target)
+      assert(!cmpAssets.has(local.split(sep).join('/')), `CMP専用資産の先行参照: ${file} -> ${ref}`)
       assert(!local.startsWith(`..${sep}`) && local !== '..' && !isAbsolute(local), `資産参照が出力外: ${file}`)
       assert(existsSync(target) && lstatSync(target).isFile(), `参照資産欠落: ${file} -> ${ref}`)
     }
@@ -104,7 +112,11 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
   for (const file of ['404.html', '200.html']) {
     assert(existsSync(resolve(output, file)), `Nuxt fallback欠落: ${file}`)
   }
-  for (const file of files.filter(file => file.path.endsWith('.html'))) checkAssets(read(file.path).toString(), file.path)
+  for (const file of files.filter(file => file.path.endsWith('.html'))) {
+    const html = read(file.path).toString()
+    checkAssets(html, file.path)
+    verifyConsentMarkup(html)
+  }
   for (const file of pages) verifyAnalyticsArtifact(read(file).toString())
   for (const file of files.filter(file => file.path.endsWith('/_payload.json') || file.path === '_payload.json')) JSON.parse(read(file.path).toString())
   const locs = [...read('sitemap.xml').toString().matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc)

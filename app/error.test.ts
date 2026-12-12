@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createError } from '#app'
 import ErrorPage from './error.vue'
+import ConsentSettingsAccess from '~~/app/components/layout/ConsentSettingsAccess.vue'
 
 const { clearErrorMock, seoMetaMock } = vi.hoisted(() => ({
   clearErrorMock: vi.fn(),
@@ -43,6 +44,16 @@ describe('共通エラー画面', () => {
     expect(wrapper.get('h1').text()).toBe(heading)
     expect(wrapper.get('.error-status').text()).toBe(String(statusCode))
     expect(wrapper.text()).not.toMatch(/private|secret|stack/)
+    expect(wrapper.get('a').attributes('href')).toBe('/')
+    wrapper.unmount()
+  })
+
+  it('404の画面でも共通の同意設定をエラー画面用に配置する', () => {
+    const wrapper = mount(ErrorPage, {
+      props: { error: createError({ statusCode: 404 }) },
+      global: { stubs: { ConsentSettingsAccess: true } },
+    })
+    expect(wrapper.getComponent(ConsentSettingsAccess).props('errorPage')).toBe(true)
     expect(wrapper.get('a').attributes('href')).toBe('/')
     wrapper.unmount()
   })

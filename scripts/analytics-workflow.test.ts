@@ -30,3 +30,8 @@ describe('生成時GA4設定のWorkflow条件', () => {
       .toEqual({ ENABLED: 'true', MEASUREMENT_ID: 'G-TEST123456', ALLOWED_ORIGIN: 'https://monsearch.gifumoko.net', ENVIRONMENT: 'production' })
   })
 })
+
+it('品質Jobは成果物外でFunctionsをビルドし入力指紋を記録する', () => {
+  expect(workflow).toContain('pages functions build functions --outdir "$RUNNER_TEMP/consent-functions"')
+  expect(workflow).toContain('pages-inputs: ${{ steps.pages-inputs.outputs.sha256 }}')
+})

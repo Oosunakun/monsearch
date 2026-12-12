@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
+import ConsentSettingsAccess from '~~/app/components/layout/ConsentSettingsAccess.vue'
 
 const props = defineProps<{ error: NuxtError }>()
+const consent = tryUseNuxtApp()?.$consent
 const status = computed(() => props.error.statusCode || 500)
 const heading = computed(() => status.value === 404 ? 'ページが見つかりません' : 'エラーが発生しました')
 
@@ -19,6 +21,7 @@ const goHome = () => clearError({ redirect: '/' })
     <p class="error-status">{{ status }}</p>
     <h1>{{ heading }}</h1>
     <a href="/" @click.prevent="goHome">トップページへ戻る</a>
+    <ConsentSettingsAccess :consent="consent" error-page />
   </main>
 </template>
 
