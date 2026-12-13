@@ -73,27 +73,12 @@ export const mockAboutAnalyticsItems: AboutAnalyticsItem[] = [
   {
     'id': 'collection',
     'subheading': '収集情報',
-    'text': '本番サイトでGA4が有効な場合、Cookie等を利用し、閲覧ページや検索条件を含む計測用URL、検索機能の利用状況、アクセス環境（地域・ブラウザーなど）に関する情報をGoogleへ送信します。'
-  },
-  {
-    'id': 'region',
-    'subheading': '地域と同意',
-    'text': '接続元に基づいて地域を判定します。日本国外の場合や地域を確認できない場合は、アクセス解析とGoogleカレンダーの埋め込みを目的ごとに選べます。日本と判定した場合は通常の設定で動作します。日本と判定されても有効な拒否設定は尊重します。'
-  },
-  {
-    'id': 'choices',
-    'subheading': '同意の保存・変更',
-    'text': '許可・拒否の選択はブラウザーにまとめて182日間保存します。閲覧だけでは期限を延長せず、選択を変更して保存すると共通の期限が更新されます。「同意設定」が表示される場合は、ページ下部から目的ごとに変更・撤回できます。'
-  },
-  {
-    'id': 'storage',
-    'subheading': '保存できない場合',
-    'text': '同意設定を読み取れない場合は対象の読み込みを保留します。撤回を保存できない場合は、開いているページで該当する機能の新たな通信を止めます。案内に沿って設定を再試行してください。保存できないまま手動で再読み込みすると以前の設定が適用されることがあります。'
+    'text': 'Cookie等を利用し、閲覧ページや検索条件を含むURL、検索機能の利用状況、アクセス環境（地域・ブラウザーなど）に関する情報をGoogleへ送信します。'
   },
   {
     'id': 'retention',
     'subheading': 'データ保持',
-    'text': 'GA4のユーザー単位・イベント単位のデータ保持期間は14か月に設定しています。ブラウザーに保存する同意の期限とは別で、標準の集計レポートやCookieには適用されません。'
+    'text': 'GA4のユーザー単位・イベント単位データの保持期間は14か月に設定しています。この設定は標準の集計レポートやCookieには適用されません。'
   },
   {
     'id': 'personal-information',
@@ -108,7 +93,7 @@ export const mockAboutAnalyticsItems: AboutAnalyticsItem[] = [
   {
     'id': 'google-calendar',
     'subheading': 'Googleカレンダー',
-    'text': '大会情報ページで埋め込み表示が有効な場合、読み込みに伴いIPアドレス等がGoogleへ送信されます。外部リンクは設定にかかわらず別タブで開けます。リンク操作で埋め込みへの同意は変更されません。移動先には[Googleのプライバシーポリシー](https://policies.google.com/privacy)が適用されます。'
+    'text': '大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。詳しくは[Googleのプライバシーポリシー](https://policies.google.com/privacy)をご確認ください。'
   },
   {
     'id': 'external',
@@ -117,8 +102,8 @@ export const mockAboutAnalyticsItems: AboutAnalyticsItem[] = [
   },
   {
     'id': 'opt-out',
-    'subheading': 'GA4のオプトアウト',
-    'text': '[Google公式のオプトアウト案内](https://support.google.com/analytics/answer/181881?hl=ja)も参照できます。利用できるブラウザーには制限があります。'
+    'subheading': '停止方法',
+    'text': '[Google公式のオプトアウト案内](https://support.google.com/analytics/answer/181881?hl=ja)をご参照ください。利用できるブラウザーには制限があります。'
   }
 ]
 
@@ -136,22 +121,12 @@ export const mockAboutAnalyticsItemsEn: AboutAnalyticsItem[] = [
   {
     'id': 'region',
     'subheading': 'Region and consent',
-    'text': 'We estimate your region from your connection. If you are outside Japan or your region cannot be determined, you can choose separately whether to allow analytics and the embedded Google Calendar. The site uses its regular settings for Japan. A valid saved refusal is respected even when your region is Japan.'
-  },
-  {
-    'id': 'choices',
-    'subheading': 'Saving and changing your choices',
-    'text': 'We store your choices together in your browser for 182 days. Browsing does not extend this period. Changing and saving a choice renews the shared expiry. If the Consent settings button is shown, you can change or withdraw each choice at the bottom of the page.'
-  },
-  {
-    'id': 'storage',
-    'subheading': 'If your choices cannot be saved',
-    'text': 'If we cannot read your choices, we hold the affected features back. If we cannot save a withdrawal, we stop the affected feature from starting new requests on the open page. Use the retry option in the notice. A manual reload may restore a previous choice if saving still fails.'
+    'text': 'Depending on your region, you may be asked whether to allow Google Analytics and the embedded Google Calendar; your choices are stored for 182 days and can be changed in Consent settings.'
   },
   {
     'id': 'retention',
     'subheading': 'Analytics data retention',
-    'text': 'GA4 user and event data is set to be retained for 14 months. This is separate from the browser expiry for consent and does not apply to standard aggregate reports or cookies.'
+    'text': 'Google Analytics 4 user- and event-level data is retained for 14 months. This setting does not apply to standard aggregated reports or cookies. Consent choices are stored for 182 days.'
   },
   {
     'id': 'personal-information',

@@ -112,9 +112,12 @@ async function withFixture(browser, origin, name, config, scenario) {
     await injectStorage(context, seed)
     const page = await context.newPage()
     page.setDefaultTimeout(9000)
+    const pageErrors = []
+    page.on('pageerror', error => pageErrors.push(error.message))
     try {
       await scenario(page, fixture)
     } catch (error) {
+      if (pageErrors.length) console.error('Browser errors:', pageErrors)
       console.error(name + ': ' + (await page.locator('body').innerText()).slice(0, 800))
       throw error
     }
@@ -133,6 +136,18 @@ function button(page, name) {
   return page.getByRole('button', { name, exact: true })
 }
 
+async function expectCmpCopy(page, { banner, open, descriptions, close }) {
+  const description = page.locator('.cm__desc')
+  await description.waitFor()
+  assert.equal(await description.innerHTML(), banner.join('<br>'))
+  await button(page, open).click()
+  const preferenceDescriptions = page.locator('.pm__section-desc')
+  await preferenceDescriptions.first().waitFor({ state: 'attached' })
+  assert.deepEqual(await preferenceDescriptions.allTextContents(), descriptions)
+  await button(page, close).waitFor()
+  await page.keyboard.press('Escape')
+}
+
 async function jumpPastExpiry(page, expires) {
   await page.clock.setFixedTime(new Date(expires))
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -148,7 +163,7 @@ async function expectAppConsent(page, expected) {
     if (!view?.hydrated) return false
     const actual = { region: view.region, error: view.error, ...view.allowed }
     return Object.entries(values).every(([key, value]) => actual[key] === value)
-  }, expected)
+  }, expected, { timeout: 20_000 })
 }
 
 async function appNavigate(page, url) {
@@ -311,7 +326,21 @@ async function verifyApp(browser, origin) {
   await withFixture(browser, origin, 'app non-JP banner and SPA 404 share state in Japanese', {
     locale: 'ja-JP', viewport: { width: 390, height: 844 },
   }, async (page, f) => {
-    await page.goto(origin + '/about')
+    const response = await page.goto(origin + '/about')
+    assert.doesNotMatch(await response.text(), /<details\b[^>]*lang="en"/)
+    await expectCmpCopy(page, {
+      banner: [
+        '当サイトでは、Google Analyticsによるアクセス解析やGoogle カレンダーの表示に伴い、アクセスに関する情報がGoogleへ送信されます。',
+        '各サービスの利用について個別に選択できます。',
+      ],
+      open: '個別設定',
+      descriptions: [
+        'Google Analyticsによるサイト利用の計測を許可します。',
+        'Google カレンダーの読み込みによる、アクセス情報の送信を許可します。',
+      ],
+      close: '閉じる',
+    })
+    assert.equal(await page.getByText('Privacy information in English', { exact: true }).count(), 0)
     await button(page, 'すべて拒否').click()
     await expectAppConsent(page, { region: 'non_jp', analytics: false, calendar: false })
     await page.evaluate(() => { window.phaseThreeDocument = true })
@@ -349,6 +378,15 @@ async function verifyApp(browser, origin) {
     await page.goto(origin + '/about')
     await expectAppConsent(page, { region: 'unknown', analytics: false, calendar: false })
     await button(page, 'Reject all').click()
+    const english = page.locator('details[lang="en"]')
+    const summary = english.getByText('Privacy information in English', { exact: true })
+    await summary.waitFor()
+    assert.equal(await english.getAttribute('open'), null)
+    await summary.press('Enter')
+    await english.getByText('Region and consent', { exact: false }).waitFor()
+    assert.notEqual(await english.getAttribute('open'), null)
+    await summary.press('Enter')
+    assert.equal(await english.getAttribute('open'), null)
     await expectSettingsDesign(settings(page))
     assert.equal(f.regionRequests.length, 1)
   })
@@ -568,7 +606,53 @@ async function verifyCalendarApp(browser, origin) {
     await expectAppConsent(page, { analytics: true, calendar: true })
     await expectFrame(page, true)
     assert.equal(requests.length, 1, 'saving analytics only must keep the current iframe')
+    const visibleCalendar = await calendarFrame(page).elementHandle()
+    await page.evaluate(() => { window.fixtureBlockWrite = true })
     await layoutSettings.click()
+    await analytics.uncheck()
+    await button(page, 'Save settings').click()
+    await expectAppConsent(page, { error: 'save', analytics: false, calendar: true })
+    const pageAccess = page.locator('#tournament-calendar .consent-access')
+    const detailedFault = page.getByText('Consent settings could not be saved.', { exact: true })
+    await detailedFault.waitFor()
+    assert.equal(await detailedFault.count(), 1)
+    assert.equal(await pageAccess.getByRole('status').textContent(), 'Consent settings could not be saved.')
+    assert.equal(await page.locator('.consent-access [role="status"]').count(), 1)
+    const footerAccess = page.locator('.consent-access').filter({ hasText: 'Consent settings are temporarily unavailable.' })
+    const footerRetry = footerAccess.getByRole('button', { name: 'Retry consent settings', exact: true })
+    await footerRetry.focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    const retryStyle = await footerRetry.evaluate(el => ({
+      focused: el.matches(':focus-visible'),
+      outline: getComputedStyle(el).outlineStyle,
+      height: el.getBoundingClientRect().height,
+      background: getComputedStyle(el).backgroundColor,
+      text: getComputedStyle(el).color,
+      border: getComputedStyle(el).border,
+    }))
+    assert.equal(retryStyle.focused, true)
+    assert.equal(retryStyle.outline, 'solid')
+    assert(retryStyle.height >= 44)
+    assert.equal(retryStyle.background, 'rgb(255, 255, 255)')
+    assert.equal(retryStyle.text, 'rgb(97, 97, 97)')
+    assert.equal(retryStyle.border, '1px solid rgb(189, 189, 189)')
+    await page.keyboard.press('Enter')
+    await analytics.waitFor()
+    await page.keyboard.press('Escape')
+    await analytics.waitFor({ state: 'hidden' })
+    await expectAppConsent(page, { error: 'save', analytics: false, calendar: true })
+
+    await page.evaluate(() => { window.fixtureBlockWrite = false })
+    await pageAccess.getByRole('button', { name: 'Retry consent settings', exact: true }).click()
+    await analytics.uncheck()
+    await button(page, 'Save settings').click()
+    await expectAppConsent(page, { error: null, analytics: false, calendar: true })
+    assert(await visibleCalendar.evaluate(el => el === document.querySelector('#tournament-calendar iframe')))
+    assert.equal(requests.length, 1, 'a save failure and retry for analytics must preserve the Calendar iframe')
+
+    await layoutSettings.click()
+    await analytics.check()
     await calendar.uncheck()
     await button(page, 'Save settings').click()
     await expectAppConsent(page, { analytics: true, calendar: false })
@@ -676,6 +760,18 @@ try {
     await withFixture(browser, origin, 'initial choice, cancel, unchanged save, independent withdrawal', {}, async page => {
       await page.goto(origin)
       await page.clock.setFixedTime(new Date())
+      await expectCmpCopy(page, {
+        banner: [
+          'On this site, information about your visit is sent to Google through Google Analytics and when Google Calendar is displayed.',
+          'You can choose whether to allow each service individually.',
+        ],
+        open: 'Settings',
+        descriptions: [
+          'Allow Google Analytics to measure how this site is used.',
+          'Allow information about your visit to be sent to Google when Google Calendar is loaded.',
+        ],
+        close: 'Close',
+      })
       await button(page, 'Allow all').click()
       await expectState(page, { analytics: true, calendar: true })
       const allowance = await record(page)

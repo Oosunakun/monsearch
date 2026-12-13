@@ -43,6 +43,10 @@ const parseNoticeItems = (items: AboutItem[]) => items.map(item => ({
 }))
 const analyticsItems = parseNoticeItems(mockAboutAnalyticsItems)
 const analyticsItemsEn = parseNoticeItems(mockAboutAnalyticsItemsEn)
+const showEnglishPrivacy = ref(false)
+onMounted(() => {
+  showEnglishPrivacy.value = navigator.language.toLowerCase().split('-')[0] !== 'ja'
+})
 const thanksItems: AboutItem[] = mockAboutThanksItems
 const historyHeaders = mockAboutHistoryHeaders
 const historySourceRows: FinderReleaseNote[] = mockAboutHistorySourceRows
@@ -108,7 +112,7 @@ const historyRows = computed<HistoryRow[]>(() =>
           </template>
         </li>
       </ul>
-      <details class="privacy-translation" lang="en">
+      <details v-if="showEnglishPrivacy" class="privacy-translation" lang="en">
         <summary class="font-weight-bold">Privacy information in English</summary>
         <ul class="about-notice-list">
           <li v-for="item in analyticsItemsEn" :key="item.id">

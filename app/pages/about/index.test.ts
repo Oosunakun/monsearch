@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import AboutPage from './index.vue'
 import { mockAboutAnalyticsItems } from '~~/app/utils/mockData/about'
 
@@ -11,25 +12,27 @@ const mountPage = () => mount(AboutPage, { global: { stubs: {
   VRow: { template: '<div><slot /></div>' }, VCol: { template: '<div><slot /></div>' },
 } } })
 
+afterEach(() => vi.restoreAllMocks())
+
 describe('Aboutのアクセス解析説明', () => {
-  it('日本語のプライバシー説明で地域、目的別同意、保存障害、外部サービスを区別する', () => {
+  it('日本語ではProductionの7項目と外部通信の開示を表示する', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP')
     const wrapper = mountPage()
     try {
+      await nextTick()
       const content = wrapper.findAll('section')[3]!.get('.content')
       const list = content.get(':scope > ul.about-notice-list')
-      const labels = list.findAll('li > span').map(label => label.text())
-      expect(labels).toEqual([
-        '利用目的：', '収集情報：', '地域と同意：', '同意の保存・変更：', '保存できない場合：', 'データ保持：',
-        '個人情報：', '詳細情報：', 'Googleカレンダー：', 'その他の外部通信：', 'GA4のオプトアウト：',
+      expect(list.findAll('li').map(item => item.text())).toEqual([
+        '利用目的：当サイトでは、検索機能の改善とサイト運営の参考とするため、Google Analytics 4（GA4）を利用します。',
+        '収集情報：Cookie等を利用し、閲覧ページや検索条件を含むURL、検索機能の利用状況、アクセス環境（地域・ブラウザーなど）に関する情報をGoogleへ送信します。',
+        'データ保持：GA4のユーザー単位・イベント単位データの保持期間は14か月に設定しています。この設定は標準の集計レポートやCookieには適用されません。',
+        '個人情報：GA4の標準データ除去機能を利用しますが、個人情報の送信を完全に防ぐものではありません。検索欄に個人情報を入力しないでください。',
+        '詳細情報：Googleによる情報の利用およびGoogleのプライバシーポリシーをご確認ください。',
+        'Googleカレンダー：大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。詳しくはGoogleのプライバシーポリシーをご確認ください。',
+        'その他の外部通信：表示に使うフォントとアイコンの取得時に、Google FontsとjsDelivrへIPアドレス等が送られることがあります。この通信は同意設定の対象外です。',
+        '停止方法：Google公式のオプトアウト案内をご参照ください。利用できるブラウザーには制限があります。',
       ])
-      expect(list.text()).toContain('日本と判定されても有効な拒否設定は尊重します')
-      expect(list.text()).toContain('182日間')
-      expect(list.text()).toContain('14か月')
-      expect(list.text()).toContain('手動で再読み込みすると以前の設定が適用されることがあります')
-      expect(list.text()).toContain('検索欄に個人情報を入力しないでください')
-      expect(list.text()).toContain('埋め込みへの同意は変更されません')
-      expect(list.text()).toContain('Google Fonts')
-      expect(list.text()).toContain('jsDelivr')
+      expect(content.find('details').exists()).toBe(false)
       expect(list.findAll('a').map(link => link.attributes('href'))).toEqual([
         'https://policies.google.com/technologies/partner-sites',
         'https://policies.google.com/privacy',
@@ -42,25 +45,32 @@ describe('Aboutのアクセス解析説明', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('英語でも同じ選択・保存・外部通信の条件を確認できる', () => {
+  it('第1優先言語が非日本語なら後順位の日本語に関わらず英語の開示を表示する', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR')
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR', 'ja-JP'])
     const wrapper = mountPage()
     try {
+      await nextTick()
       const details = wrapper.get('details[lang="en"]')
+      expect(details.attributes('open')).toBeUndefined()
       expect(details.get('summary').text()).toBe('Privacy information in English')
       const list = details.get('ul.about-notice-list')
-      expect(list.findAll('li')).toHaveLength(11)
-      for (const description of [
-        'A valid saved refusal is respected even when your region is Japan',
-        '182 days',
-        '14 months',
-        'manual reload may restore a previous choice',
-        'Do not enter personal information',
-        'does not change your consent for the embedded calendar',
-        'Google Fonts and jsDelivr',
-      ]) {
-        expect(list.text()).toContain(description)
-      }
-      expect(list.find('a[href="https://policies.google.com/privacy"]').exists()).toBe(true)
+      const items = list.findAll('li').map(item => item.text().replace(/^([^:]+):\s+/, '$1: '))
+      expect(items).toHaveLength(9)
+      expect(items).toEqual(expect.arrayContaining([
+        'Region and consent: Depending on your region, you may be asked whether to allow Google Analytics and the embedded Google Calendar; your choices are stored for 182 days and can be changed in Consent settings.',
+        'Analytics data retention: Google Analytics 4 user- and event-level data is retained for 14 months. This setting does not apply to standard aggregated reports or cookies. Consent choices are stored for 182 days.',
+        'Data sent to Google: When GA4 is enabled on the production site, it uses cookies and receives information about page visits, reporting URLs that can include search terms, search usage, and your access environment, such as region and browser.',
+        'Google Calendar: The embedded calendar loads only on the Tournaments page when enabled and sends information such as your IP address to Google. The external link opens Google Calendar in a new tab regardless of your choice and does not change your consent for the embedded calendar. The Google Privacy Policy applies there.',
+      ]))
+      expect(list.findAll('a').map(link => link.attributes('href'))).toEqual([
+        'https://policies.google.com/technologies/partner-sites',
+        'https://policies.google.com/privacy',
+        'https://policies.google.com/privacy',
+        'https://developers.google.com/fonts/faq/privacy',
+        'https://www.jsdelivr.com/terms/privacy-policy',
+        'https://support.google.com/analytics/answer/181881?hl=en',
+      ])
     } finally { wrapper.unmount() }
   })
 

@@ -10,6 +10,9 @@ vi.mock('vuetify', async (original) => ({
   useDisplay: () => ({ mdAndUp: ref(true), mobile: ref(false) }),
 }))
 
+const route = ref({ name: 'cards' })
+mockNuxtImport('useRoute', () => () => route.value)
+
 mockNuxtImport('useQuickSearch', () => () => ({
   quickSearchState: ref({ selectedCardPool: '', selectedSearchType: 'name', searchText: '' }),
   cardPools: [],
@@ -18,7 +21,8 @@ mockNuxtImport('useQuickSearch', () => () => ({
 }))
 
 describe('通常レイアウト', () => {
-  it('検索画面のスロットと共通の同意設定を両方配置する', () => {
+  it.each([['tournaments', true], ['cards', false]])('%sで共通設定を配置し、障害表示の粒度を選ぶ', (name, compact) => {
+    route.value = { name }
     const wrapper = mount(DefaultLayout, {
       slots: { default: '<section data-testid="page">検索ページ</section>' },
       global: { stubs: {
@@ -31,6 +35,7 @@ describe('通常レイアウト', () => {
     expect(wrapper.get('[data-testid="page"]').text()).toBe('検索ページ')
     const access = wrapper.getComponent(ConsentSettingsAccess)
     expect(access.props('errorPage')).toBe(false)
+    expect(access.props('compactFault')).toBe(compact)
     wrapper.unmount()
   })
 })

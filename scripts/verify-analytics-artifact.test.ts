@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { verifyAnalyticsArtifact } from './verify-analytics-artifact.mjs'
+import { isCmpAsset, verifyAnalyticsArtifact } from './verify-analytics-artifact.mjs'
 
 const html = (enabled: boolean, id = '', origin = '', environment = '') =>
   `<script>window.__NUXT__.config={public:{analytics:{enabled:${enabled},measurementId:${JSON.stringify(id)},allowedOrigin:${JSON.stringify(origin)},environment:${JSON.stringify(environment)}}}}</script>`
@@ -23,6 +23,13 @@ describe('GA4 artifact監査', () => {
 })
 
 describe('対象の静的通信抑止', () => {
+  it('表示文言によらずCMP設定のJSと専用CSSを特定する', () => {
+    expect(isCmpAsset('const t={consentModal:{description:"任意の文言"},preferencesModal:{sections:[{linkedCategory:"analytics"}]}}')).toBe(true)
+    expect(isCmpAsset('#cc-main .cm__desc{color:inherit}')).toBe(true)
+    expect(isCmpAsset('const t="Google Analytics measures site use."')).toBe(false)
+    expect(isCmpAsset('const t={consentModal:{},preferencesModal:{}}')).toBe(false)
+  })
+
   it.each([
     '<iframe src="https://calendar.google.com/calendar/embed"></iframe>',
     '<link rel="preconnect" href="https://www.google-analytics.com">',

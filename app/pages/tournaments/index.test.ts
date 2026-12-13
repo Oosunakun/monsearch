@@ -185,6 +185,27 @@ describe('大会情報のカレンダー', () => {
     wrapper.unmount()
   })
 
+  it('Calendar表示中でも別目的の保存障害を案内し、既存のiframeと再試行を維持する', async () => {
+    const stored = ['analytics', 'calendar'] satisfies Purpose[]
+    const consent = setupConsent(savedChoice(stored))
+    await consent.resolve('non_jp', stored)
+    const wrapper = mountPage(consent, 'en-US')
+    try {
+      await nextTick()
+      const frame = wrapper.get('iframe').element
+      consent.applySelection(stored, ['calendar'])
+      await nextTick()
+      expect(consent.view.value.allowed).toEqual({ analytics: false, calendar: true })
+      expect(wrapper.get('iframe').element).toBe(frame)
+      const details = wrapper.findAll('[role="status"]')
+      expect(details.map(item => item.text())).toEqual(['Consent settings could not be saved.'])
+      const retry = wrapper.get('button')
+      expect(retry.text()).toBe('Retry consent settings')
+      await retry.trigger('click')
+      expect(consent.retry).toHaveBeenCalledOnce()
+    } finally { wrapper.unmount() }
+  })
+
   it('制作者を上部に、同じURLの補助ボタンを下部に配置する', async () => {
     const consent = setupConsent()
     await consent.resolve('jp')

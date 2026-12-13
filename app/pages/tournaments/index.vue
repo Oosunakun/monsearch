@@ -59,8 +59,8 @@ const text = computed(() => copy[language.value])
             referrerpolicy="no-referrer"
             class="calendar-frame"
           ></iframe>
-          <div v-else class="calendar-placeholder">
-            <p>{{ text.hidden }}</p>
+          <div v-if="!showCalendar || consent?.view.value.error" class="calendar-placeholder">
+            <p v-if="!showCalendar">{{ text.hidden }}</p>
             <ConsentSettingsAccess :consent="consent" />
           </div>
         </div>

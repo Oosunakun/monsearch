@@ -80,7 +80,10 @@ describe('共通同意設定の導線', () => {
   it.each(['corrupt', 'unreadable'] as const)('正常JPの %s では障害案内と再試行を表示する', async (kind) => {
     language('ja-JP')
     const consent = await consentState('jp', { kind })
-    const wrapper = mount(ConsentSettingsAccess, { props: { consent } })
+    const wrapper = mount(ConsentSettingsAccess, {
+      props: { consent },
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
     expect(consent.view.value.allowed).toEqual({ analytics: false, calendar: false })
     await nextTick()
     expect(wrapper.get('[role="status"]').text()).toContain('同意設定を読み取れませんでした')
@@ -95,12 +98,38 @@ describe('共通同意設定の導線', () => {
     language('en-US')
     const consent = await consentState('unknown', { kind: 'missing' })
     consent.setCmpReady(null, true)
-    const wrapper = mount(ConsentSettingsAccess, { props: { consent } })
+    const wrapper = mount(ConsentSettingsAccess, {
+      props: { consent },
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
     await nextTick()
     expect(wrapper.get('[role="status"]').text()).toContain('Consent settings could not load')
     await wrapper.get('button').trigger('click')
     expect(consent.retry).toHaveBeenCalledOnce()
     wrapper.unmount()
+  })
+
+  it('簡潔表示は詳細を繰り返さず、同じデザインのボタンで再試行できる', async () => {
+    language('en-US')
+    const consent = await consentState('jp', { kind: 'corrupt' })
+    const wrapper = mount(ConsentSettingsAccess, {
+      props: { consent, compactFault: true },
+      attachTo: document.body,
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
+    try {
+      await nextTick()
+      expect(wrapper.get('p').text()).toBe('Consent settings are temporarily unavailable.')
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+      const button = wrapper.get('button')
+      expect(wrapper.getComponent(VBtn).props()).toMatchObject({ variant: 'flat', density: 'compact', block: false })
+      expect(button.classes()).toEqual(expect.arrayContaining(['consent-settings-btn', 'font-weight-medium']))
+      expect(button.text()).toBe('Retry consent settings')
+      button.element.focus()
+      expect(document.activeElement).toBe(button.element)
+      await button.trigger('click')
+      expect(consent.retry).toHaveBeenCalledOnce()
+    } finally { wrapper.unmount() }
   })
 
   it('設定の初期化中はボタンを出さず、共有状態がないエラー画面では案内だけを出す', async () => {
