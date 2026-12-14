@@ -2,13 +2,13 @@
 
 **確認日** 2026-12-10 | **基準** `7d2a4fd10d79c1f4701981ecc1088626a34d6643`
 
-承認事項は [spec.md](spec.md) と [Human Decision履歴](../../.memo/post-release/issue-19-regional-consent/human-decision-candidates.md) を使用した。以下は実装に必要な判断。ソース、既存テスト、CIとベンダー文書を読み取り確認した。
+[仕様の承認済み判断](spec.md#前提承認済みの判断)を前提に、実装に必要な判断をまとめた。ソース、既存テスト、CIとベンダー文書を読み取り確認した。
 
 ## R1 地域判定の境界と期限
 
 - **判断** Pages Functionは `GET /api/consent-region` のみ。リクエスト元の国をサーバー内で三値へ縮約する。取得・応答ともにno-store、元ページreferrerとqueryの抑止、1,500 msを上限とする。HTTPクライアントはページに属さない単一のPromiseを持ち、その先を差し替えてテストする。
 - **理由** `nuxt.config.ts` はSSGで `/api/**` をprerenderしない。専用ルートなら既存の静的配信、DNS、検索と分離でき、障害時に狭い範囲でunknownに遷移できる。1,500 msは応答なしでUIを保留する上限の初期値。実測SLAを表す値ではない。
-- **検討した実装手段** ページ単位の取得は競合とSPA遷移時の再通信を増やす。ブラウザーへの国コード返却・地域キャッシュは承認済みの最小化と文書単位の契約に不要。判定方式自体の比較結果は既存メモを参照。 [Pages Functions routing](https://developers.cloudflare.com/pages/functions/routing/) · [Workers Request.cf](https://developers.cloudflare.com/workers/runtime-apis/request/#incomingrequestcfproperties)
+- **検討した実装手段** ページ単位の取得は競合とSPA遷移時の再通信を増やす。ブラウザーへの国コード返却・地域キャッシュは承認済みの最小化と文書単位の契約に不要。Pages Functionsは地域取得を専用APIに限定でき、既存のDNS・静的配信を維持しながら、同じ実装をローカルとPreviewでも検証しやすい。カスタムドメインのTransform Rulesに依存する方式は既存のPreviewホストで同じ設定を使えない。国外遮断では海外から検索を利用できなくなるため、地域に応じて同意を求める方式を採用した。 [Pages Functions routing](https://developers.cloudflare.com/pages/functions/routing/) · [Workers Request.cf](https://developers.cloudflare.com/workers/runtime-apis/request/#incomingrequestcfproperties)
 
 ## R2 標準CMPの設定と固定版
 
@@ -37,7 +37,7 @@
 ## R5 Calendarのリンクと表示
 
 - **判断** `app/pages/tournaments/index.vue` の既存iframeに実効許可を適用する。 `ExternalLinkCard.vue` の別タブ・安全属性、外部URL、画像・クレジットを維持する。未許可や初期化失敗時の説明から共通設定へ進めるようにし、リンクは常設する。
-- **理由** 現行のiframeは初回SSGでも生成され得る。条件付き生成ならreferrer抑止と既存のカレンダー内容を継承し、離脱・失効時に取り除ける。明示リンクは地域障害時にも利用できる。
+- **理由** 調査時のiframeは初回SSGでも生成され得る。条件付き生成ならreferrer抑止と既存のカレンダー内容を継承し、離脱・失効時に取り除ける。明示リンクは地域障害時にも利用できる。
 - **検討した実装手段** `loading="lazy"` やCSS非表示は通信抑止の根拠にならない。リンクのクリックを埋め込み同意として扱うと独立した選択を失う。
 
 ## R6 検証済み入力による配信

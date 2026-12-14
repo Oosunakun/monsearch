@@ -49,4 +49,6 @@ Production相当ではテスト用IDとレスポンス差し替えを使用し�
 
 ## Human Review承認とProduction公開前の残件
 
+> この節はPhase 7のローカル検証を承認した時点の記録。後続のAboutの表示・文言は[最終仕様](../spec.md#機能要件)と[PR #40](https://github.com/Oosunakun/monsearch/pull/40)を参照する。以下の承認・結果・残件は当時の記録として読む。
+
 HumanはPhase 7（T028〜T034）のローカル最終検証結果を承認した。過去の検証結果は上記のとおり。Aboutの文章表現・英語対応はHumanが別途最終調整を予定している。現時点のAboutを維持してPreviewの機能確認を優先し、最終調整・確認はProduction公開承認前の残件とする。[T035 Preview配信・Human QA計画](t035-preview-plan.md)

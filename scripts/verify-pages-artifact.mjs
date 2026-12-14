@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isCmpAsset, verifyAnalyticsArtifact, verifyConsentMarkup } from './verify-analytics-artifact.mjs'
+import { identifyCmpAssets, verifyAnalyticsArtifact, verifyConsentMarkup } from './verify-analytics-artifact.mjs'
 import { verifyConsentRoutes } from './verify-pages-inputs.mjs'
 import { verifyBuildInfoArtifact } from './verify-build-info-artifact.mjs'
 
@@ -70,10 +70,7 @@ export function verifyPagesArtifact({ sourceDir = process.cwd(), outputDir = res
   const routes = [...routeBlock.matchAll(/['"]([^'"]+)['"]/g)].map(([, route]) => route)
   assert.deepEqual([...routes].sort(), [...indexableRoutes, '/cards'].sort(), '現行8ページと監査契約の差異はReviewが必要')
 
-  const cmpAssets = new Set(files.filter(({ path }) => path.startsWith('_nuxt/') && /\.(?:js|css)$/.test(path)
-    && isCmpAsset(read(path).toString())).map(({ path }) => path))
-  assert([...cmpAssets].some(path => path.endsWith('.js')) && [...cmpAssets].some(path => path.endsWith('.css')),
-    'CMP専用のJSとCSSを特定できない')
+  const cmpAssets = identifyCmpAssets(files.map(file => file.path), path => read(path).toString())
 
   const checkAssets = (html, file) => {
     const refs = [...tags(html, 'script').map(tag => tag.src), ...tags(html, 'link').map(tag => tag.href), ...tags(html, 'img').map(tag => tag.src)].filter(Boolean)

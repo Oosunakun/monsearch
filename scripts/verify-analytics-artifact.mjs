@@ -7,6 +7,15 @@ export const isCmpAsset = (source) => source.includes('#cc-main .cm') || (
   /\blinkedCategory\s*:/.test(source)
 )
 
+export function identifyCmpAssets(paths, readSource) {
+  const assets = new Set(paths.filter(path => path.startsWith('_nuxt/') && /\.(?:js|css)$/.test(path)
+    && isCmpAsset(readSource(path))))
+  const identified = new Set([...assets].map(path => path.endsWith('.js') ? 'JS' : 'CSS'))
+  const missing = ['JS', 'CSS'].filter(type => !identified.has(type))
+  assert.equal(missing.length, 0, 'CMP専用資産を特定できない: ' + missing.join(', '))
+  return assets
+}
+
 // 同意対象の資産は生成HTMLから自動取得しない。外部の明示リンクは対象外。
 export function verifyConsentMarkup(html) {
   for (const [tag] of html.matchAll(/<(?:script|link|iframe|img|source|embed|object)\b[^>]*>/gi)) {
@@ -20,7 +29,7 @@ export function verifyConsentMarkup(html) {
   }
 }
 
-// 生成HTML内のNuxt設定literalだけを読む。scriptやDOMは実行しない。
+// JavaScriptやDOMを実行せず、生成HTMLのNuxt設定と同意対象資産への初期参照を検査する。
 export function verifyAnalyticsArtifact(html, env = process.env) {
   const block = html.match(/analytics:\{([^{}]+)\}/)?.[1]
   assert(block, 'Analytics public configが生成HTMLにない')

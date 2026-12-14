@@ -8,7 +8,7 @@ import type { ConsentRead, Purpose } from '~~/app/utils/consent/consent-record'
 import { TOURNAMENT_CALENDAR_URL } from '~~/app/utils/mockData'
 import TournamentPage from './index.vue'
 
-// Human承認URLを独立した固定値として保持する（正本Planから転記）。
+// 配信用定数とは独立した期待値で、埋め込みと別タブリンクのURLの意図しない変更を検出する。
 const approvedUrl = 'https://calendar.google.com/calendar/embed?src=cWN1NzB1a3NrOGZlbTIxbHNjcGQ5Z3ZlM2NAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ&src=anJjbnM0dmdidGc1YmpmdmYydXF2dTZmY2NAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ&src=amEuamFwYW5lc2UjaG9saWRheUBncm91cC52LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%23D50000&color=%237CB342&color=%23009688&showTitle=1&showNav=1&showTz=1&showCalendars=1&showTabs=1&title=%E3%83%A2%E3%83%B3%E3%82%B3%E3%83%AC%E3%82%B9%E3%82%B1%E3%82%B8%E3%83%A5%E3%83%BC%E3%83%AB'
 
 const { nuxtApp } = vi.hoisted(() => ({ nuxtApp: vi.fn() }))
@@ -156,7 +156,7 @@ describe('大会情報のカレンダー', () => {
     wrapper.unmount()
   })
 
-  it('地域判定障害やCMP失敗時も説明・共通設定／再試行・別タブリンクが使える', async () => {
+  it('地域不明・CMP初期化失敗時も説明・共通設定／再試行・別タブリンクが使える', async () => {
     const consent = setupConsent()
     await consent.resolve('unknown')
     const wrapper = mountPage(consent, 'fr-FR')
