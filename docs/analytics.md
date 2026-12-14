@@ -1,32 +1,45 @@
 # GA4計測の設定・確認
 
-## 構成
+## 計測契約
 
-gtag.jsをclient pluginから直接ロードする。追加npm依存なし。SSG＋CSR、検索URL、検索runner、Pages Direct Uploadは変更しない。計測失敗は検索へ伝播させない。
+gtag.jsはクライアントのanalyticsプラグインが読み込む。計測処理の例外は検索へ伝播させない。公開検索URL、検索結果、件数、ページ送り、履歴、再試行は計測の成否に依存しない。
 
-- `page_view`：初回・確定したSPA遷移に1回。
-- `search_submit`：簡易／詳細検索の操作ごとに1回。同一URLへの再検索も数える。
-- `search_results`：現在の訪問の検索結果successに1回。`search_mode`、`result_count`（全件数）、`zero_results`（0/1）、検索結果URLを送る。
+| イベント | 記録条件 |
+| --- | --- |
+| `page_view` | 許可確定時の現在画面に初回1件。以降は許可中に確定したSPA画面遷移ごとに1件 |
+| `search_submit` | 許可中の簡易／詳細検索ごとに1件。同一URLへの再検索を含む |
+| `search_results` | 許可中に開始した現リクエストが有効な許可世代で成功したときに1件。許可中は直リンク・履歴復帰の検索も対象。 `search_mode`、`result_count`（全件数）、`zero_results`（0/1）、検索結果URLを送る |
 
-検索操作のintentはメモリー内でrouter遷移に引き継ぎ、URLに計測用parameterを追加しない。直リンクは`direct`、履歴復帰は`history`、その他は`other`。ページ送り・sort・表示件数・refreshは新しい検索結果eventにしない。失敗・古い応答は記録せず、retryで初めて成功した結果は記録する。訪問ごとの抑制は通信到達のexactly-onceを保証しない。
+固定 `page_title` は「モンさーち！｜モンコレカード検索サイト」。直リンクは `direct`、履歴復帰は `history`、その他は `other`。ページ送り・sort・表示件数・refreshは新しい結果イベントにしない。失敗・古い応答は記録せず、現在の許可世代で再試行が初めて成功した場合に記録する。訪問単位の重複抑止は、Googleへの到達回数まで保証するものではない。
 
 ## 有効化条件
 
-`runtimeConfig.public.analytics`は既定で無効・IDなし。以下すべて成立した場合のみtagをロードする。
+`runtimeConfig.public.analytics` は既定で無効・IDなし。次の環境条件とアクセス解析目的の実効許可をすべて満たした場合にタグを取得する。
 
 | 環境変数 | 条件 |
 |---|---|
 | `NUXT_PUBLIC_ANALYTICS_ENABLED` | `true` |
-| `NUXT_PUBLIC_ANALYTICS_MEASUREMENT_ID` | 有効な`G-`形式の測定ID |
+| `NUXT_PUBLIC_ANALYTICS_MEASUREMENT_ID` | 有効な `G-` 形式の測定ID |
 | `NUXT_PUBLIC_ANALYTICS_ALLOWED_ORIGIN` | `https://monsearch.gifumoko.net` |
 | `NUXT_PUBLIC_ANALYTICS_ENVIRONMENT` | `production` |
-| browser | dev buildではなく、現在originが許可originと一致 |
+| ブラウザー | dev build以外で、現在originが許可originと一致 |
 
-GitHub Actionsでは元Repository `Oosunakun/monsearch`の`main` pushだけが注入対象。Repository Variables `GA4_ENABLED=true`と`GA4_MEASUREMENT_ID`を使用する。未登録時・Preview（develop）・PR・Forkは無効で、測定IDを埋め込まない。
+元Repository `Oosunakun/monsearch` の `main` pushに対応するGitHub Actionsだけが Repository Variablesの `GA4_ENABLED=true` と `GA4_MEASUREMENT_ID` を使用する。未登録時、Preview（develop）、Local、通常CI、PR、Forkでは実GA4送信を無効とする。CMPは環境を問わず同じ2カテゴリを提供し、Calendarは独立した実効許可に従う。
 
-**実測定IDの設定先はGitHub Repository Variablesのみとし、Repositoryやローカルファイル（`.env`を含む）へ保存しない。** 測定IDはブラウザーへ公開される識別子で、認証用Secrets（API token等）とは異なる。生成された本番artifactにはIDが含まれるため、Secretsへ格納しても配信時の秘匿はできない。公開IDへの悪意ある第三者送信まで防止するものではない。
+**実測定IDの入力先はGitHub Repository Variablesのみ。Repository・ローカルファイル（`.env` を含む）には保存しない。** 測定IDは配信されたJSから閲覧可能で、API token等の認証情報と区別する。公開IDを用いた第三者の送信はこの仕組みの範囲外。
 
-Variablesの登録・Google側設定・公開作業は運用担当者が行う。品質GateとDirect Upload方式は維持する。無効artifactにはIDなし、有効artifactには本番origin・正しい設定があることを監査する。Direct Upload後の環境変数変更では静的artifactは変わらず、停止にも無効設定で再生成・再配信が必要。
+静的artifactに設定を埋め込むため、Variablesの変更を配信へ反映するには再生成・監査・Direct Uploadが必要。実配信と外部設定は権限を持つ担当者が承認後に行う。
+
+## 地域・同意・撤回
+
+- ページ起動時に1文書につき1回、同一originの `/api/consent-region` を取得してSPA遷移で共有する。要求は `no-store`、 `no-referrer` とし、元ページのURL・検索クエリは渡さない。Cloudflare側の国コードを `jp`、`non_jp`、`unknown` に縮約する。タイムアウト・不正応答・API障害・APIのないホスティングは `unknown` として扱う。
+- 判定・保存値・CMPの準備が必要な間は対象通信を保留する。通常JPは同意UIを表示せず、有効な保存済み拒否は目的別に適用する。非JP・不明は有効な選択を復元し、未選択・失効・revision不一致では再同意まで対象通信を保留する。保存値の破損・読取不能時はJPでも通信を保留し、設定の再試行を案内する。
+- CookieConsentはアクセス解析とCalendarを別の選択肢として、単一のブラウザー保存レコード（localStorage）に保存する。許可・拒否とも共通期限182日。閲覧と無変更保存では延長せず、変更を明示保存すると共通期限を更新できる。重要な目的・送信先変更時は、共通revisionの変更で必要な再同意を扱う。GA4側のデータ保持14か月は別の設定。
+- Basic Consent Modeでは許可前にタグを取得せず、許可前の閲覧と検索を蓄積・再送しない。タグの初期化は、同意パラメーター4項目の既定値を `denied`、 `analytics_storage` のみ `granted` へ更新、 `js`、 `config` の順。 `ad_storage`、 `ad_user_data`、 `ad_personalization` は `denied`、 `send_page_view:false` として手動PVに統一する。
+- 撤回・許可喪失で新規送信を停止し、旧世代の待機コマンドと遅延ロード通知を無効にする。停止経路から同意pingを開始しない。管理可能な `_ga` と現ストリームの `_ga_<suffix>` を対象にCookie削除を試みる。退役したタグは同一文書で再利用せず、再許可後の計測再開には新しい文書が必要。正常JPで期限切れだけを理由に強制再読み込みしない。
+- 明示的なGA4撤回後、有効な拒否をブラウザーの永続レコードで確認し、次の文書でも拒否が適用されるときだけ、他目的の選択、現在URLのquery・hashを維持して再読み込みする。正常JPではレコードを削除しただけだと既定許可に戻り得る。保存・確認不能時は当該文書で拒否を維持し、案内を表示して自動再読み込みを抑止する。保存不能のまま利用者が手動で再読み込みした場合、旧許可が適用され得る。撤回前に開始済みの要求は取り消せない。
+
+Aboutの「アクセス解析とプライバシー」では日本語の基本説明を常時表示する。ブラウザーの第1優先言語が日本語以外の場合だけ英語版の折りたたみを表示し、英語版で地域別同意、選択の保存期間182日、共通設定からの変更を案内する。その他の外部通信は日英ともフォント・アイコン等の一般的な説明とする。Google Fonts・jsDelivrは同意ゲートの対象外。Google Calendarを別タブで開く際の情報送信とGoogleのプライバシーポリシーへの案内は大会情報ページに掲載する。
 
 ## Google側設定・Variablesの確認状況
 
@@ -53,25 +66,24 @@ Variablesの登録・Google側設定・公開作業は運用担当者が行う�
 
 拡張計測OFFの設定は、コードの`send_page_view:false`とは別に必要である。分析対象の検索キーを丸ごと除去しない。コードもsignals／広告パーソナライズを無効にしている。[Google公式PV仕様](https://developers.google.com/analytics/devguides/collection/ga4/views)／[標準データ除去仕様](https://support.google.com/analytics/answer/13544947?hl=en)
 
-Aboutの「アクセス解析とプライバシー」は、利用目的・収集情報・データ保持・個人情報・詳細情報・停止方法の6項目とする。リンク3件は同一タブで開き、ポリシーの最終更新日は掲載しない。
-
 ## URL・PIIの扱いと残存リスク
 
 検索query値（日本語・自由入力含む）は保持する。独自PII検知・置換は実装しない。既知の検索キーを計測URLへ転記し、未知キー・hashは送らない。非検索画面は固定path、外部referrerはoriginのみ。長さ上限はencode後URL 1,000文字、referrer 420文字。超過時はparameter単位で省略し`query_truncated=1`とする。
 
-標準email除去はbest effortで、任意の検索値に入った電話番号・氏名・住所等を網羅的に除去しない。送信前のメモリーqueueにも未除去検索値が含まれ得る。queueは最大50コマンド・30秒、永続化・console出力・自動再送なし。Google標準機能を利用してもPII非送信・法令・Google規約への適合確認済みとは扱わない。混入発見時は無効化・影響確認・GA4削除手続き・方針再Reviewを行う。
+同一サイトの前画面を参照元として渡す場合も、計測用に整形した値を使う。送信経路の確認は3イベントの `page_location`、 `page_referrer` と、自動イベントのpage contextも対象とする。タグ待機中のqueueは最大50コマンド・最大30秒。永続化、console出力、自動再送は行わない。
 
-Aboutは利用目的・送信先・Cookie・公式opt-out案内を掲載する。独自停止UI・同意modal・CMPは追加しない。公式拡張機能は全端末対応ではない。EEA等の同意未対応リスクは残る。地域別CMPは公開後ASAPで優先検討し、固定期限は設けない。
+メールアドレス除去はbest effortで、検索値に含まれる電話番号・氏名・住所等を網羅的に除去しない。同意取得とPII対策は個別に確認する。Googleは識別可能な個人情報の送信を禁止しており、検索欄への入力を避けるよう日英で案内する。[GoogleのPII送信防止ガイド](https://support.google.com/analytics/answer/6366371?hl=ja)・[標準データ除去](https://support.google.com/analytics/answer/13544947?hl=ja)
 
-## ローカル通常起動とmock検証
+## PII混入時の対応
 
-通常の`npm run dev`ではGA4は無効で、タグをロードせず、計測イベントの自動コンソール出力も行わない。開発用ログやローカルから実GA4へ送信する例外モードはない。イベントを確認する場合は、ダミーIDとmock gtagを使用するブラウザーテストを実行する。
+1. **停止・連絡。** 運用担当に範囲と緊急度を報告し、権限を持つリリース担当が承認を得て `GA4_ENABLED=false` で生成・監査し、無効artifactへ切り替える。停止時刻、対象artifactと配信経路を記録し、タグ・計測要求を遮断したブラウザーで新しい文書からの要求試行0件を確認する。開いたままの旧文書には配信切り替えが即時反映されない。
+2. **影響調査。** 該当property／stream、発生・検知・停止時刻、propertyのタイムゾーン、releaseと発生画面を確認する。 `page_location`、 `page_referrer`、Googleの自動イベントを含む影響範囲、検索キー、標準除去と拡張計測の実設定、連携先・出力がある場合の波及を調べる。共有証跡には値そのものを残さず、日時・キー・イベント名・再現条件を記録する。再現には合成値を使う。
+3. **削除の検討・追跡。** 対象propertyで編集者（Editor）以上の権限を持つ担当が、管理の「データの収集と修正」からデータ削除リクエストを開く。対象の期間、イベント・パラメーターに使える削除タイプ、必要に応じて大文字小文字を区別しない部分一致で絞り込む範囲を確認し、承認を得て申請する。個別の項目を指定できない場合は削除範囲の拡大や別の手段をHumanに判断してもらう。テキスト削除後も集計カウントが残り得る。申請後は受付、プレビュー、影響、完了を追跡する。公式案内では取消猶予は7日、完了に7〜63日かかり、削除できるデータは12日より古いことが条件。Consent Modeのモデリングに関係する場合は終了日への7日加算の要否も検討する。[Googleのデータ削除リクエストの手順と制約](https://support.google.com/analytics/answer/9940393?hl=ja)
+4. **再発防止・再開承認。** 原因と対策をレビューし、合成値でURL・referrer・イベント送信経路を検証する。標準除去の設定は権限者が確認する。削除の追跡状況、残存する範囲、回帰検証結果を添えてHumanの再開承認を得る。担当者が承認済みの配信手順で再開し、停止・再開時のartifactと確認結果を記録する。
 
-`npm run lint`、`npx nuxt typecheck`、`npm run test -- --run`、`npm run generate`、`node scripts/verify-pages-artifact.mjs`を実行する。有効設定での生成・監査は同じ環境変数を両コマンドに渡す。検証に実IDを使わず、ダミーIDと外部通信interceptを使用する。
+## ローカルと実環境の検証
 
-`node scripts/verify-analytics-browser.mjs`は静的artifactをPlaywrightで本番originに見せ、外部通信をローカル応答・mock gtagへ差し替える。無効時はtag未ロード・GA Cookieなし、有効時はPV・簡易／詳細intent・履歴・同一URL再検索・ページ送りとsortの抑制・長文URL・dataset失敗からのretry・ロード失敗時の検索継続・別origin無効を確認する。Edge以外は`ANALYTICS_BROWSER_PATH`へ実行fileを指定する。
-
-有効設定をmockで検証するPowerShellの例を示す。環境変数は検証用プロセス内だけで指定し、ファイルへ保存しない。以下のIDはダミーであり、実測定IDへ置き換えない。
+Windowsでは `npm.cmd run lint`、 `.\node_modules\.bin\nuxt.cmd typecheck`、 `npm.cmd test -- --run`、 `npm.cmd run generate` を使用する。統合ブラウザー試験は生成済みartifactをPlaywrightで配信し、対象通信を模擬応答に差し替える。実際の測定IDをローカルへ保存・入力しない。次は専用PowerShellプロセスで行うダミー設定の例。
 
 ```powershell
 $env:NUXT_PUBLIC_SITE_URL='https://monsearch.gifumoko.net'
@@ -79,25 +91,14 @@ $env:NUXT_PUBLIC_ANALYTICS_ENABLED='true'
 $env:NUXT_PUBLIC_ANALYTICS_MEASUREMENT_ID='G-TEST123456'
 $env:NUXT_PUBLIC_ANALYTICS_ALLOWED_ORIGIN='https://monsearch.gifumoko.net'
 $env:NUXT_PUBLIC_ANALYTICS_ENVIRONMENT='production'
-npm run generate
+npm.cmd run generate
 node scripts/verify-pages-artifact.mjs
+node scripts/verify-pages-inputs.mjs
 node scripts/verify-analytics-browser.mjs
 ```
 
-mockで確認できるのは、アプリが送信する予定のイベント・パラメーター・初期設定・共有page context等である。Google側の受信、Google実装による自動イベント・標準データ除去・実Cookie生成は確認できない。この検証用artifactは公開しない。検証後は専用のPowerShellプロセスを閉じ、設定のない新しいプロセスで`npm run generate`を実行すると無効設定のartifactへ戻せる。
+生成と監査・ブラウザー試験に同じ設定を使う。無効設定のPreview相当でも生成・監査・ブラウザー試験を行う。試験用artifactは公開せず、専用プロセスを閉じる。模擬タグではアプリのタグ取得・イベント・遮断の判断を確認できる。実Googleタグの自動イベント、ping・beacon、実環境のCookie動作とGoogle側の受信・除去結果は未検証として扱う。[検証手順](../specs/020-regional-consent-management/quickstart.md)
 
-## Production公開後の実送信確認
+2026-12-14 JSTのHuman Decisionにより、Feature 020の受入はLocal・CI・Develop Previewで完結する。Productionはサービス提供環境とし、受入目的での実GA4送信やGoogle実タグによる試験操作は行わない。公開後の配信成功確認と通常監視は運用記録として扱い、検証記録の更新だけを目的とした再リリースは行わない。[受入範囲と未検証事項](../specs/020-regional-consent-management/verification/t036-final-acceptance.md)を参照する。
 
-Production公開後に担当者がNetwork／Tag Assistant／DebugViewで以下を確認する。
-
-- 初回PV・SPA遷移が1回で、拡張計測の自動PV等が重複していない。
-- `search_submit`と`search_results`、mode、全件数・0件、結果URLが一致する。
-- `session_start/user_engagement`等の自動eventにも現在のpage context・標準除去が適用される。手動eventだけの確認で完了としない。
-- 標準除去の実挙動、ID・Cookie、公式opt-out、blocker時の検索継続を確認する。生の個人情報を検証に使わない。
-- 24〜48時間を目安にquery付きURL・端末/browser・custom定義がレポート／探索に反映されることを確認する。0件率は`zero_results=1`の結果event数／全結果event数とし、直リンク／履歴を含む集計とquick／advancedだけの集計を分ける。
-
-## CMP拡張点
-
-`AnalyticsPolicy.canLoad/canSend`をgtag transportから分離している。将来は同意defaultをtagより前に適用し、CMPからConsent Mode更新へ接続する。basic／advanced、地域不明時の既定、撤回時のqueue破棄を別途設計する。現行policyは同意取得済みを意味しない。現行実装には地域判定API・状態保存・同意UIを含まない。
-
-`canSend`は手動eventと待機queueの境界であり、ロード済みGoogle scriptの自動event停止まで保証しない。CMP導入時はConsent Mode更新・必要なロード停止を別途接続する。
+0件率は `zero_results=1` の結果イベント数を全結果イベント数で割る。直リンク・履歴を含む集計と簡易／詳細検索の集計を分ける。

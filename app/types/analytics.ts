@@ -16,7 +16,7 @@ export interface AnalyticsTransport {
 export interface AnalyticsClient {
   submit: (mode: 'quick' | 'advanced', query: LocationQueryRaw) => number
   finishSubmit: (token: number) => void
-  results: (fullPath: string, count: number) => void
+  startResults: (fullPath: string, requestId: number) => ((count: number) => void) | undefined
 }
 export interface AnalyticsConfig {
   enabled?: unknown

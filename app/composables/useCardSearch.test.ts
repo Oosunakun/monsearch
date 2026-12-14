@@ -21,10 +21,10 @@ const deferred = () => {
   return { promise, resolve, reject }
 }
 const wrappers: Array<ReturnType<typeof mount>> = []
-const setupSearch = (initial: LocationQuery = {}) => {
+const setupSearch = (initial: LocationQuery = {}, onStart?: Parameters<typeof useCardSearch>[1]) => {
   const query = ref<LocationQuery>(initial)
   let search!: ReturnType<typeof useCardSearch>
-  const wrapper = mount(defineComponent({ setup() { search = useCardSearch(query); return () => h('div') } }))
+  const wrapper = mount(defineComponent({ setup() { search = useCardSearch(query, onStart); return () => h('div') } }))
   wrappers.push(wrapper)
   return { query, search, wrapper }
 }
@@ -244,4 +244,71 @@ describe('useCardSearch CSR lifecycle', () => {
     await search.refresh()
     expect(loadMock).toHaveBeenCalledTimes(3)
   })
+})
+
+it('pendingが連続しても実要求ごとに採取し、最後の成功だけを通知する', async () => {
+  const first = deferred(), second = deferred()
+  loadMock.mockReset().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockResolvedValue(getSourceCards())
+  const report = vi.fn()
+  const start = vi.fn((id: number) => (count: number) => report(id, count))
+  const { query, search, wrapper } = setupSearch({ nm: 'A' }, start)
+  try {
+    await becomeReady()
+    query.value = { nm: '存在しない検証語' }
+    await nextTick()
+    expect(start.mock.calls).toEqual([[1], [2]])
+    first.resolve(getSourceCards())
+    await flushPromises()
+    expect(report).not.toHaveBeenCalled()
+    second.resolve(getSourceCards())
+    await flushPromises()
+    expect(report).toHaveBeenCalledExactlyOnceWith(2, 0)
+    search.sort.value = 'atk'
+    await nextTick(); await flushPromises()
+    expect(start).toHaveBeenCalledTimes(2)
+  } finally { wrapper.unmount() }
+})
+
+it.each(['onSearchStart', 'report'] as const)('%sの例外は検索開始・結果・ページ送り・再試行に影響しない', async (where) => {
+  const failure = new Error('analytics failed')
+  const report = vi.fn(() => { if (where === 'report') throw failure })
+  const start = vi.fn(() => {
+    if (where === 'onSearchStart') throw failure
+    return report
+  })
+  const pending = deferred()
+  loadMock.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValue(getSourceCards())
+  const { search, query, wrapper } = setupSearch({ kw: 'ダメージ' }, start)
+  try {
+    await becomeReady()
+    expect(search.status.value).toBe('pending')
+    expect(loadMock).toHaveBeenCalledTimes(1)
+    pending.resolve(getSourceCards())
+    await flushPromises()
+    expect(search.status.value).toBe('success')
+    expect(search.error.value).toBeUndefined()
+    expect(search.result.value?.totalCount).toBe(149)
+    const firstPage = search.result.value?.items.map(card => card.card_id)
+    search.page.value = 2
+    await nextTick(); await flushPromises()
+    expect(search.status.value).toBe('success')
+    expect(search.result.value?.page).toBe(2)
+    expect(search.result.value?.totalCount).toBe(149)
+    expect(search.result.value?.items.map(card => card.card_id)).not.toEqual(firstPage)
+    expect(start).toHaveBeenCalledTimes(1)
+
+    const searchError = new Error('dataset')
+    loadMock.mockRejectedValueOnce(searchError)
+    query.value = { nm: '存在しない検証語' }
+    await nextTick(); await flushPromises()
+    expect(search.status.value).toBe('error')
+    expect(search.error.value).toBe(searchError)
+    await search.retry()
+    expect(search.status.value).toBe('success')
+    expect(search.error.value).toBeUndefined()
+    expect(search.result.value?.totalCount).toBe(0)
+    if (where === 'report') expect(report.mock.calls).toHaveLength(2)
+  } finally {
+    wrapper.unmount()
+  }
 })

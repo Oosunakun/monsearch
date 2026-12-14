@@ -12,6 +12,7 @@ import {
   mockAboutHistorySourceRows,
   mockAboutItems,
   mockAboutAnalyticsItems,
+  mockAboutAnalyticsItemsEn,
   mockAboutThanksItems,
   mockAboutContactItems
 } from '~~/app/utils/mockData'
@@ -35,11 +36,17 @@ type LinkItem = {
 }
 
 const aboutItems: AboutItem[] = mockAboutItems
-const analyticsItems = mockAboutAnalyticsItems.map(item => ({
+const parseNoticeItems = (items: AboutItem[]) => items.map(item => ({
   id: item.id,
   subheading: item.subheading,
   parts: parseInlineLinks(item.text)
 }))
+const analyticsItems = parseNoticeItems(mockAboutAnalyticsItems)
+const analyticsItemsEn = parseNoticeItems(mockAboutAnalyticsItemsEn)
+const showEnglishPrivacy = ref(false)
+onMounted(() => {
+  showEnglishPrivacy.value = navigator.language.toLowerCase().split('-')[0] !== 'ja'
+})
 const thanksItems: AboutItem[] = mockAboutThanksItems
 const historyHeaders = mockAboutHistoryHeaders
 const historySourceRows: FinderReleaseNote[] = mockAboutHistorySourceRows
@@ -105,6 +112,22 @@ const historyRows = computed<HistoryRow[]>(() =>
           </template>
         </li>
       </ul>
+      <details v-if="showEnglishPrivacy" class="privacy-translation" lang="en">
+        <summary class="font-weight-bold">Privacy information in English</summary>
+        <ul class="about-notice-list">
+          <li v-for="item in analyticsItemsEn" :key="item.id">
+            <span class="font-weight-bold">{{ item.subheading }}:</span>{{ ' ' }}
+            <template v-for="(part, index) in item.parts" :key="index">
+              <a v-if="part.type === 'link'" :href="part.href">
+                {{ part.text }}
+              </a>
+              <template v-else>
+                {{ part.text }}
+              </template>
+            </template>
+          </li>
+        </ul>
+      </details>
     </SectionCardShell>
 
     <SectionCardShell :margin-bottom="false">
@@ -147,6 +170,20 @@ const historyRows = computed<HistoryRow[]>(() =>
 /* タイムラインのドット位置を微調整 */
 :deep(.v-timeline-item__dot) {
   margin-top: 4px;
+}
+
+.privacy-translation {
+  margin-block-start: 1rem;
+}
+
+.privacy-translation summary {
+  width: fit-content;
+  padding-block: 0.25rem;
+  cursor: pointer;
+}
+
+.privacy-translation[open] summary {
+  margin-block-end: 0.5rem;
 }
 
 .about-notice-list {

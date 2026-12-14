@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict'
 
-// 生成HTML内のNuxt設定literalだけを読む。scriptやDOMは実行しない。
+// 表示文言に依存せず、生成されたCMP設定の構造とCSSのセレクターで識別する。
+export const isCmpAsset = (source) => source.includes('#cc-main .cm') || (
+  /\bconsentModal\s*:/.test(source) &&
+  /\bpreferencesModal\s*:/.test(source) &&
+  /\blinkedCategory\s*:/.test(source)
+)
+
+export function identifyCmpAssets(paths, readSource) {
+  const assets = new Set(paths.filter(path => path.startsWith('_nuxt/') && /\.(?:js|css)$/.test(path)
+    && isCmpAsset(readSource(path))))
+  const identified = new Set([...assets].map(path => path.endsWith('.js') ? 'JS' : 'CSS'))
+  const missing = ['JS', 'CSS'].filter(type => !identified.has(type))
+  assert.equal(missing.length, 0, 'CMP専用資産を特定できない: ' + missing.join(', '))
+  return assets
+}
+
+// 同意対象の資産は生成HTMLから自動取得しない。外部の明示リンクは対象外。
+export function verifyConsentMarkup(html) {
+  for (const [tag] of html.matchAll(/<(?:script|link|iframe|img|source|embed|object)\b[^>]*>/gi)) {
+    for (const [, double, single, bare] of tag.matchAll(/\b(?:src|href|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+      const ref = (double ?? single ?? bare).trim()
+      if (!/^(?:https?:)?\/\//i.test(ref)) continue
+      const host = new URL(ref, 'https://monsearch.gifumoko.net').hostname
+      assert(!/(?:^|\.)(?:googletagmanager\.com|google-analytics\.com|calendar\.google\.com)$/.test(host),
+        '同意対象の資産や先行接続を生成HTMLに埋め込まない')
+    }
+  }
+}
+
+// JavaScriptやDOMを実行せず、生成HTMLのNuxt設定と同意対象資産への初期参照を検査する。
 export function verifyAnalyticsArtifact(html, env = process.env) {
   const block = html.match(/analytics:\{([^{}]+)\}/)?.[1]
   assert(block, 'Analytics public configが生成HTMLにない')
@@ -23,7 +52,6 @@ export function verifyAnalyticsArtifact(html, env = process.env) {
   } else {
     assert.equal(config.measurementId, '', '無効artifactに測定IDを残さない')
   }
-  // ロードはclient policy通過後のみ。生成HTMLへの外部script直挿入を禁止する。
-  assert(!/<script\b[^>]*src=["'][^"']*(?:googletagmanager|google-analytics)\.com/i.test(html), 'GA scriptの静的埋め込みは禁止')
+  verifyConsentMarkup(html)
   return { enabled }
 }

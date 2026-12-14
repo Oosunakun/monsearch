@@ -20,3 +20,9 @@
 5. ソースコードとテストは、現在の実装動作を判断する一次情報とする。承認済み仕様との矛盾はHuman Reviewに報告し、どちらを採用するかの判断を委ねる。
 6. Query Data Specification系列の3文書だけで、検索意味論・Decision履歴・改訂候補を理解できるようにする。系列外の資料との照合や、系列外のDecision番号だけに依存する説明を避ける。
 7. 系列外の関連資料は調査・検証に利用できる。正式Specificationに必要な規則は、該当文書に明記する。
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+at specs/020-regional-consent-management/plan.md
+<!-- SPECKIT END -->

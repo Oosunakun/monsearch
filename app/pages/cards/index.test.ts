@@ -11,7 +11,7 @@ import ResultList from '~~/app/components/cards/result/layout/ResultList.vue'
 import { displayCard } from '~~/tests/fixtures/cardSearch/cards'
 import type { CardSearchResultPage } from '~~/server/types/cardSearch'
 
-const analytics = vi.hoisted(() => ({ submit: vi.fn(), finishSubmit: vi.fn(), results: vi.fn() }))
+const { analytics, request } = vi.hoisted(() => ({ analytics: { startResults: vi.fn() }, request: { start: undefined as ((id: number) => ((count: number) => void) | undefined) | undefined } }))
 const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn() }))
 vi.mock('~~/app/composables/useAnalytics', () => ({ useAnalytics: () => analytics }))
 
@@ -24,7 +24,10 @@ vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal<typeof import('vue-router')>(),
   useRoute: () => routeState,
 }))
-mockNuxtImport('useCardSearch', () => () => searchState)
+mockNuxtImport('useCardSearch', () => (_query: unknown, start: typeof request.start) => {
+  request.start = start
+  return searchState
+})
 mockNuxtImport('navigateTo', () => navigateTo)
 vi.mock('vuetify', () => ({ useDisplay: () => ({ mobile: ref(false) }) }))
 
@@ -225,7 +228,7 @@ describe('P4-08 ページ送り後のスクロール', () => {
 describe('cards result page', () => {
   const source = readFileSync(resolve('app/pages/cards/index.vue'), 'utf8')
   it('API responseだけで結果を描画する', () => {
-    expect(source).toContain('useCardSearch(routeQuery)')
+    expect(source).toContain('routeQuery, requestId => analytics.startResults(route.fullPath, requestId)')
     expect(source).toContain(':cards="result.items"')
     expect(source).not.toContain('mockFinderCards')
     expect(source).not.toContain('cards.json')
@@ -239,36 +242,21 @@ describe('cards result page', () => {
 })
 
 
-describe('結果確定とAnalyticsの接点', () => {
-  beforeEach(() => {
-    analytics.results.mockClear()
+describe('実要求開始時のAnalytics接点', () => {
+  it('結果statusだけでは計測せず、実要求のIDと開始時点のURLを渡す', async () => {
+    const report = vi.fn()
+    analytics.startResults.mockReset().mockReturnValue(report)
     routeState.fullPath = '/cards?nm=A'
-    routeState.query = { nm: 'A' }
+    const wrapper = mountPage()
     searchState.status.value = 'pending'
-    searchState.result.value = {
-      items: [], totalCount: 0, page: 1, perPage: 20, totalPages: 1,
-      sort: { key: 'id', order: 'asc' }, categoryBreakdown: [],
-    }
-  })
-  it('残存result・errorを送らず、retry成功で現在条件と全件数を通知する', async () => {
-    const wrapper = mountPage()
-    expect(analytics.results).not.toHaveBeenCalled()
-    searchState.status.value = 'error'; await nextTick()
-    expect(analytics.results).not.toHaveBeenCalled()
-    routeState.fullPath = '/cards?nm=B'; routeState.query = { nm: 'B' }
-    searchState.status.value = 'pending'; await nextTick()
-    searchState.result.value = { ...searchState.result.value!, totalCount: 42 }
+    searchState.status.value = 'success'
     await nextTick()
-    expect(analytics.results).not.toHaveBeenCalled()
-    searchState.status.value = 'success'; await nextTick()
-    expect(analytics.results).toHaveBeenCalledExactlyOnceWith('/cards?nm=B', 42)
-    wrapper.unmount()
-  })
-  it('条件が変わった古いpendingのsuccessは送らない', async () => {
-    const wrapper = mountPage()
-    routeState.fullPath = '/cards?nm=B'; routeState.query = { nm: 'B' }
-    searchState.status.value = 'success'; await nextTick()
-    expect(analytics.results).not.toHaveBeenCalled()
+    expect(analytics.startResults).not.toHaveBeenCalled()
+    const complete = request.start?.(17)
+    routeState.fullPath = '/cards?nm=B'
+    expect(analytics.startResults).toHaveBeenCalledExactlyOnceWith('/cards?nm=A', 17)
+    complete?.(42)
+    expect(report).toHaveBeenCalledExactlyOnceWith(42)
     wrapper.unmount()
   })
 })

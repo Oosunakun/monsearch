@@ -8,6 +8,7 @@ import { CARD_SEARCH_SORT_KEYS, CARD_SEARCH_SORT_ORDERS, CARD_SEARCH_PER_PAGE } 
 import type { CardSearchResultPage } from '~~/shared/cardSearch/types'
 import latest from '~~/app/utils/mockData/items/cards.json'
 import { normalizeCatalogText } from '~~/shared/cardSearch/normalizeCatalogText'
+import { createConsentState } from '~~/app/utils/consent/consent-state'
 
 let handler: EventHandler
 beforeAll(async () => {
@@ -127,6 +128,28 @@ describe('最新入力の検索・DTO・API統合（固定全文Oracleなし）'
       .map(card => card.card_id)
     const { matches } = prepareCardSearch({ cc: 'token' })
     expect(getSourceCards().filter(({ card }) => matches(card)).map(({ card }) => card.card_id)).toEqual(expectedIds)
+  })
+
+  it('地域判定の保留中と障害後も同じ検索条件の結果と件数を返す', async () => {
+    const query = { nm: 'の', perPage: '20', page: '2' }
+    const expected = runCardSearch(getSourceCards(), prepareCardSearch(query))
+    const consent = createConsentState(() => ({ kind: 'unreadable' }))
+    consent.finishHydration()
+    let fail!: (reason: Error) => void
+    const lookup = consent.startRegion(() => new Promise((_, reject) => { fail = reject }))
+
+    expect(consent.view.value.region).toBe('pending')
+    const during = await request(query)
+    expect(during.status).toBe(200)
+    expect(await during.json()).toEqual(expected)
+
+    fail(new Error('region unavailable'))
+    await lookup
+    expect(consent.view.value.region).toBe('unknown')
+    expect(consent.view.value.allowed).toEqual({ analytics: false, calendar: false })
+    const after = await request(query)
+    expect(after.status).toBe(200)
+    expect(await after.json()).toEqual(expected)
   })
 
   it('実loaderは最新JSONを受理し、失敗後retryと共有Promiseを維持する', async () => {

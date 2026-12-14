@@ -18,9 +18,9 @@
 
 ## 技術構成
 
-Nuxt、Vue、TypeScript（strict）、Vuetifyを使用しています。検証にはESLint、Vitest、Nuxt Test Utilsを使用します。依存バージョンは[package.json](package.json)と[package-lock.json](package-lock.json)を参照してください。
+Nuxt、Vue、TypeScript（strict）、Vuetifyを使用しています。地域別の同意管理にはCookieConsent v3.3.1を使用しています。検証にはESLint、Vitest、Nuxt Test Utilsを使用します。依存バージョンは[package.json](package.json)と[package-lock.json](package-lock.json)を参照してください。
 
-配信構成は**SSG＋CSR**です。Nuxtの`static` presetで8ページのHTMLを生成し、カードデータはブラウザーが`/data/cards.json`から取得して検索します。`ssr: true`は生成時の描画にも使われる設定で、公開時にSSRサーバーや検索API・データベースを動かす構成ではありません。
+配信構成は**SSG＋CSR**です。Nuxtの`static` presetで8ページのHTMLを生成し、カードデータはブラウザーが`/data/cards.json`から取得して検索します。`ssr: true`は生成時の描画にも使われる設定で、公開時にSSRサーバーや検索API・データベースを動かす構成ではありません。地域判定の `/api/consent-region` のみCloudflare Pages Functionsで応答します。
 
 ## 開発環境・セットアップ
 
@@ -143,6 +143,7 @@ Cloudflare Pagesで独自ドメイン・HTTPSのProductionと、Cloudflare Acces
 
 第三者のコンポーネントは各ライセンス・利用条件に従います。[第三者表示](public/third-party-notices.txt)に同梱コードの権利表示・ライセンス全文をまとめています。
 
+- CookieConsent v3.3.1はMIT Licenseです。固定版の著作権表示とライセンス全文は第三者表示に収録しています。
 - 通常のMDIフォント/アイコン：Apache-2.0等の条件。Brand/Logosは一般MDIライセンスと区別します（[Pictogrammers](https://pictogrammers.com/docs/general/license/)）。
 - Noto Sans JP：Google Fontsから外部参照。フォントにはSIL OFL 1.1が適用されます（[OFL原文](https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/OFL.txt)）。
 - X・GitHubの公式ロゴ画像：各社のブランド利用条件に従います（[X](https://about.x.com/en/who-we-are/brand-toolkit)、[GitHub](https://brand.github.com/foundations/logo)）。

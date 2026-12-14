@@ -86,19 +86,72 @@ export const mockAboutAnalyticsItems: AboutAnalyticsItem[] = [
     'text': 'GA4の標準データ除去機能を利用しますが、個人情報の送信を完全に防ぐものではありません。検索欄に個人情報を入力しないでください。'
   },
   {
-    'id': 'details',
-    'subheading': '詳細情報',
-    'text': '[Googleによる情報の利用](https://policies.google.com/technologies/partner-sites)および[Googleのプライバシーポリシー](https://policies.google.com/privacy)をご確認ください。'
+    'id': 'opt-out',
+    'subheading': '停止方法',
+    'text': 'GA4を停止するには、[Google公式のオプトアウト案内](https://support.google.com/analytics/answer/181881?hl=ja)をご参照ください。利用できるブラウザーには制限があります。'
   },
   {
     'id': 'google-calendar',
     'subheading': 'Googleカレンダー',
-    'text': '大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。詳しくは[Googleのプライバシーポリシー](https://policies.google.com/privacy)をご確認ください。'
+    'text': '大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。'
+  },
+  {
+    'id': 'external',
+    'subheading': 'その他の外部通信',
+    'text': 'フォントやアイコン等を読み込む際、IPアドレスなどの情報が各提供元へ送信されることがあります。'
+  },
+  {
+    'id': 'details',
+    'subheading': '詳細情報',
+    'text': '[Googleによる情報の利用](https://policies.google.com/technologies/partner-sites)および[Googleのプライバシーポリシー](https://policies.google.com/privacy)をご確認ください。'
+  }
+]
+
+export const mockAboutAnalyticsItemsEn: AboutAnalyticsItem[] = [
+  {
+    'id': 'purpose',
+    'subheading': 'Purpose',
+    'text': 'We use Google Analytics 4 (GA4) to improve card search and help operate this site.'
+  },
+  {
+    'id': 'collection',
+    'subheading': 'Data sent to Google',
+    'text': 'Cookies and similar technologies are used to send Google information about the pages you visit, URLs that may contain your search criteria, your use of the search feature, and your access environment (such as your region and browser).'
+  },
+  {
+    'id': 'retention',
+    'subheading': 'Analytics data retention',
+    'text': 'Google Analytics 4 user- and event-level data is retained for 14 months. This setting does not apply to standard aggregated reports or cookies.'
+  },
+  {
+    'id': 'personal-information',
+    'subheading': 'Personal information',
+    'text': 'GA4 data redaction cannot catch every instance of personal information. Do not enter personal information in search fields.'
   },
   {
     'id': 'opt-out',
-    'subheading': '停止方法',
-    'text': '[Google公式のオプトアウト案内](https://support.google.com/analytics/answer/181881?hl=ja)をご参照ください。利用できるブラウザーには制限があります。'
+    'subheading': 'GA4 opt-out',
+    'text': 'To opt out of GA4, see [Google\'s official opt-out instructions](https://support.google.com/analytics/answer/181881?hl=en). Availability is limited to supported browsers.'
+  },
+  {
+    'id': 'google-calendar',
+    'subheading': 'Google Calendar',
+    'text': 'When the embedded Google Calendar is loaded on the Tournaments page, information such as your IP address is sent to Google.'
+  },
+  {
+    'id': 'region',
+    'subheading': 'Region and consent',
+    'text': 'Depending on your region, you may be asked to choose separately whether to allow Google Analytics and the embedded Google Calendar. Your choices are stored for 182 days and can be changed in Consent settings.'
+  },
+  {
+    'id': 'external',
+    'subheading': 'Other external requests',
+    'text': 'When fonts, icons, and other resources are loaded, information such as your IP address may be sent to the respective providers.'
+  },
+  {
+    'id': 'details',
+    'subheading': 'More about Google',
+    'text': 'See [how Google uses information from sites that use its services](https://policies.google.com/technologies/partner-sites) and the [Google Privacy Policy](https://policies.google.com/privacy).'
   }
 ]
 
