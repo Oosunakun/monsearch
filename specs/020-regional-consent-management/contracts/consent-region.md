@@ -24,7 +24,7 @@
 - 契約外メソッドは `405`、`Allow: GET`。余分なqueryは `400` とし、値を返さず記録しない。Functionが生成するエラーにもno-storeを設定する。
 - ブラウザーは非200、3xx、304、予期しない型やキー、欠落したno-store、HTML、JSON破損、オフライン、タイムアウト、404／429／5xxを `unknown` に正規化する。Functionのない静的ホストでSPA fallback HTMLを受け取った場合も同じ。検索機能への再試行・ルート移動を要求しない。
 
-CDN・ブラウザーに地域結果をキャッシュする設定は不要。Preview／Productionで実際に応答ヘッダーを確認する。 `_routes.json` の公開契約は以下で、静的ページ・データ等を対象に含めない。
+CDN・ブラウザーに地域結果をキャッシュする設定は不要。Localの模擬応答とDevelop Previewを公開前の確認範囲とし、Production実測の結果は受入証跡に含めない。 `_routes.json` の公開契約は以下で、静的ページ・データ等を対象に含めない。
 
 ```json
 {"version":1,"include":["/api/consent-region"],"exclude":[]}

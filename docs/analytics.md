@@ -97,6 +97,8 @@ node scripts/verify-pages-inputs.mjs
 node scripts/verify-analytics-browser.mjs
 ```
 
-生成と監査・ブラウザー試験に同じ設定を使う。無効設定のPreview相当でも生成・監査・ブラウザー試験を行う。試験用artifactは公開せず、専用プロセスを閉じる。模擬タグではアプリのタグ取得・イベント・遮断の判断を確認できる。実Googleタグの自動イベント、ping・beacon、実際のCookie操作とGoogle側の受信・除去結果は実環境QAへ残す。[検証手順](../specs/020-regional-consent-management/quickstart.md)
+生成と監査・ブラウザー試験に同じ設定を使う。無効設定のPreview相当でも生成・監査・ブラウザー試験を行う。試験用artifactは公開せず、専用プロセスを閉じる。模擬タグではアプリのタグ取得・イベント・遮断の判断を確認できる。実Googleタグの自動イベント、ping・beacon、実環境のCookie動作とGoogle側の受信・除去結果は未検証として扱う。[検証手順](../specs/020-regional-consent-management/quickstart.md)
 
-Productionでは実サイトでのQAを別途承認後、先に外向き計測を遮断した状態で確認する。実GA4への検証データ送信はさらに別の承認を得てから、対象・時間帯・件数・合成値を記録して行う。実タグでは3イベント、 `first_visit`、 `session_start`、 `user_engagement`、 `dl`・`dr`・`dt`、Cookie、停止後の新規要求を確認する。実際の個人情報は入力しない。0件率は `zero_results=1` の結果イベント数を全結果イベント数で割る。直リンク・履歴を含む集計と簡易／詳細検索の集計を分ける。
+2026-12-14 JSTのHuman Decisionにより、Feature 020の受入はLocal・CI・Develop Previewで完結する。Productionはサービス提供環境とし、受入目的での実GA4送信やGoogle実タグによる試験操作は行わない。公開後の配信成功確認と通常監視は運用記録として扱い、検証記録の更新だけを目的とした再リリースは行わない。[受入範囲と未検証事項](../specs/020-regional-consent-management/verification/t036-final-acceptance.md)を参照する。
+
+0件率は `zero_results=1` の結果イベント数を全結果イベント数で割る。直リンク・履歴を含む集計と簡易／詳細検索の集計を分ける。
