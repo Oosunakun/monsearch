@@ -27,13 +27,15 @@ watch(
 const copy = {
   ja: {
     hidden: '埋め込みカレンダーは現在表示していません。表示するには、同意設定でカレンダーを許可してください。',
-    external: '別タブで開く場合は、Googleの',
-    privacy: 'プライバシーポリシー',
+    external: '別タブで開くと、アクセスに関する情報がGoogleへ送信されます。詳しくは',
+    privacy: 'Googleのプライバシーポリシー',
+    externalEnd: 'をご確認ください。',
   },
   en: {
-    hidden: 'The embedded calendar is hidden. To show it, allow the tournament calendar in Consent settings.',
-    external: 'When you open the calendar in a new tab,',
+    hidden: 'The embedded calendar is hidden. To show it, allow Calendar in Consent settings.',
+    external: 'Opening Google Calendar in a new tab sends information about your visit to Google. See ',
     privacy: "Google's Privacy Policy",
+    externalEnd: ' for details.',
   },
 }
 
@@ -59,12 +61,12 @@ const text = computed(() => copy[language.value])
             referrerpolicy="no-referrer"
             class="calendar-frame"
           ></iframe>
-          <div v-else class="calendar-placeholder">
-            <p>{{ text.hidden }}</p>
+          <div v-if="!showCalendar || consent?.view.value.error" class="calendar-placeholder">
+            <p v-if="!showCalendar && !consent?.view.value.error" class="consent-notice">{{ text.hidden }}</p>
             <ConsentSettingsAccess :consent="consent" />
           </div>
         </div>
-        <div>
+        <div class="consent-control-stack">
           <ExternalLinkCard
             :title="mockCalendarExternalLink.title"
             :subtitle="mockCalendarExternalLink.subtitle"
@@ -72,11 +74,12 @@ const text = computed(() => copy[language.value])
             :icon-src="mockCalendarExternalLink.iconSrc"
             :icon-size="mockCalendarExternalLink.iconSize"
           />
-          <p class="calendar-link-note">
-            {{ text.external }}
-            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
-              {{ text.privacy }}
-            </a>{{ language === 'ja' ? 'が適用されます。' : ' applies.' }}
+          <p class="calendar-link-note consent-notice">
+            {{ text.external }}<a
+              href="https://policies.google.com/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+            >{{ text.privacy }}</a>{{ text.externalEnd }}
           </p>
         </div>
       </div>
@@ -104,17 +107,6 @@ const text = computed(() => copy[language.value])
 
 .calendar-placeholder {
   padding: 16px;
-}
-
-.calendar-placeholder > p,
-.calendar-link-note {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: #757575;
-}
-
-.calendar-link-note {
-  margin-top: 8px;
 }
 
 .calendar-frame {

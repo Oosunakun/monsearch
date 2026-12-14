@@ -3,9 +3,10 @@ import type { NuxtApp } from '#app'
 import { computed, onMounted, ref } from 'vue'
 import { purposes } from '~~/app/utils/consent/consent-record'
 
-const { consent = undefined, errorPage = false } = defineProps<{
+const { consent = undefined, errorPage = false, announceFault = true } = defineProps<{
   consent?: NuxtApp['$consent']
   errorPage?: boolean
+  announceFault?: boolean
 }>()
 
 const reloadRequired = tryUseNuxtApp()?.$analyticsReloadRequired
@@ -13,7 +14,7 @@ const reloadRequired = tryUseNuxtApp()?.$analyticsReloadRequired
 const copy = {
   ja: {
     settings: '同意設定',
-    retry: '同意設定を再試行',
+    retry: '同意設定を再読み込み',
     reload: 'アクセス解析の再開には、このページの再読み込みが必要です。',
     storage: '同意設定を読み取れませんでした。',
     save: '同意設定を保存できませんでした。',
@@ -22,7 +23,7 @@ const copy = {
   },
   en: {
     settings: 'Consent settings',
-    retry: 'Retry consent settings',
+    retry: 'Reload consent settings',
     reload: 'Reload this page to resume analytics.',
     storage: 'Consent settings could not be read.',
     save: 'Consent settings could not be saved.',
@@ -38,7 +39,10 @@ onMounted(() => {
 
 const text = computed(() => locale.value && copy[locale.value])
 const view = computed(() => consent?.view.value)
-const fault = computed(() => text.value && view.value?.error ? text.value[view.value.error] : undefined)
+const fault = computed(() => {
+  if (!text.value || !view.value?.error) return
+  return text.value[view.value.error]
+})
 const unavailable = computed(() => !!text.value && errorPage && !consent)
 const showSettings = computed(() => {
   if (!text.value || !view.value?.hydrated || view.value.region === 'pending') return false
@@ -49,21 +53,25 @@ const showSettings = computed(() => {
 </script>
 
 <template>
-  <div v-if="text && (unavailable || fault || showSettings || reloadRequired)" class="consent-access">
-    <p v-if="unavailable || fault" role="status">{{ unavailable ? text.unavailable : fault }}</p>
+  <div
+    v-if="text && (unavailable || fault || showSettings || reloadRequired)"
+    class="consent-access"
+    :class="{ 'consent-control-stack consent-access--fault': fault }"
+  >
+    <p v-if="unavailable" role="status">{{ text.unavailable }}</p>
     <p v-if="reloadRequired" role="status">{{ text.reload }}</p>
-    <button v-if="fault" class="consent-retry-btn" type="button" @click="consent?.retry()">{{ text.retry }}</button>
     <v-btn
-      v-else-if="showSettings"
+      v-if="fault || showSettings"
       type="button"
       variant="flat"
       density="compact"
-      prepend-icon="mdi-cog"
+      :prepend-icon="fault ? 'mdi-reload' : 'mdi-cog'"
       class="consent-settings-btn font-weight-medium"
-      @click="consent?.showSettings()"
+      @click="fault ? consent?.retry() : consent?.showSettings()"
     >
-      {{ text.settings }}
+      {{ fault ? text.retry : text.settings }}
     </v-btn>
+    <p v-if="fault" :role="announceFault ? 'status' : undefined" class="consent-notice">{{ fault }}</p>
   </div>
 </template>
 
@@ -73,6 +81,10 @@ const showSettings = computed(() => {
   font-size: 0.875rem;
 }
 
+.consent-access--fault {
+  align-items: flex-start;
+}
+
 .consent-settings-btn {
   min-height: 44px;
   background-color: #ffffff;
@@ -80,15 +92,7 @@ const showSettings = computed(() => {
   border: 1px solid #bdbdbd;
 }
 
-.consent-retry-btn {
-  min-height: 44px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.consent-settings-btn:focus-visible,
-.consent-retry-btn:focus-visible {
+.consent-settings-btn:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }

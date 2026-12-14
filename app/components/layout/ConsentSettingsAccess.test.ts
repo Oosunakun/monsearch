@@ -80,11 +80,14 @@ describe('共通同意設定の導線', () => {
   it.each(['corrupt', 'unreadable'] as const)('正常JPの %s では障害案内と再試行を表示する', async (kind) => {
     language('ja-JP')
     const consent = await consentState('jp', { kind })
-    const wrapper = mount(ConsentSettingsAccess, { props: { consent } })
+    const wrapper = mount(ConsentSettingsAccess, {
+      props: { consent },
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
     expect(consent.view.value.allowed).toEqual({ analytics: false, calendar: false })
     await nextTick()
     expect(wrapper.get('[role="status"]').text()).toContain('同意設定を読み取れませんでした')
-    expect(wrapper.get('button').text()).toBe('同意設定を再試行')
+    expect(wrapper.get('button').text()).toBe('同意設定を再読み込み')
     await wrapper.get('button').trigger('click')
     expect(consent.retry).toHaveBeenCalledOnce()
     expect(consent.showSettings).not.toHaveBeenCalled()
@@ -95,12 +98,50 @@ describe('共通同意設定の導線', () => {
     language('en-US')
     const consent = await consentState('unknown', { kind: 'missing' })
     consent.setCmpReady(null, true)
-    const wrapper = mount(ConsentSettingsAccess, { props: { consent } })
+    const wrapper = mount(ConsentSettingsAccess, {
+      props: { consent },
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
     await nextTick()
     expect(wrapper.get('[role="status"]').text()).toContain('Consent settings could not load')
     await wrapper.get('button').trigger('click')
     expect(consent.retry).toHaveBeenCalledOnce()
     wrapper.unmount()
+  })
+
+  it('同じ障害案内を両箇所でボタンの下に表示し、ライブ通知は1箇所にする', async () => {
+    language('en-US')
+    const consent = await consentState('jp', { kind: 'corrupt' })
+    const wrapper = mount({
+      components: { ConsentSettingsAccess },
+      setup: () => ({ consent }),
+      template: '<ConsentSettingsAccess :consent="consent" /><ConsentSettingsAccess :consent="consent" :announce-fault="false" />',
+    }, {
+      attachTo: document.body,
+      global: { plugins: [createVuetify({ components: { VBtn } })] },
+    })
+    try {
+      await nextTick()
+      const controls = wrapper.findAllComponents(ConsentSettingsAccess)
+      expect(controls).toHaveLength(2)
+      expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
+      for (const control of controls) {
+        const button = control.get('button')
+        const notice = control.get('.consent-notice')
+        expect(control.getComponent(VBtn).props()).toMatchObject({
+          variant: 'flat', density: 'compact', prependIcon: 'mdi-reload', block: false,
+        })
+        expect(button.classes()).toEqual(expect.arrayContaining(['consent-settings-btn', 'font-weight-medium']))
+        expect(button.text()).toBe('Reload consent settings')
+        expect(button.element.nextElementSibling).toBe(notice.element)
+        expect(notice.text()).toBe('Consent settings could not be read.')
+        button.element.focus()
+        expect(document.activeElement).toBe(button.element)
+        await button.trigger('click')
+      }
+      expect(consent.retry).toHaveBeenCalledTimes(2)
+      expect(consent.showSettings).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
   })
 
   it('設定の初期化中はボタンを出さず、共有状態がないエラー画面では案内だけを出す', async () => {

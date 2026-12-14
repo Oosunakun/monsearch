@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 
-export const isCmpAsset = (source) => source.includes('Google Analytics measures site use.') || source.includes('#cc-main .cm')
+// 表示文言に依存せず、生成されたCMP設定の構造とCSSのセレクターで識別する。
+export const isCmpAsset = (source) => source.includes('#cc-main .cm') || (
+  /\bconsentModal\s*:/.test(source) &&
+  /\bpreferencesModal\s*:/.test(source) &&
+  /\blinkedCategory\s*:/.test(source)
+)
 
 // 同意対象の資産は生成HTMLから自動取得しない。外部の明示リンクは対象外。
 export function verifyConsentMarkup(html) {

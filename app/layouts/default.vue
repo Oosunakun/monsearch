@@ -9,6 +9,7 @@ import ConsentSettingsAccess from '~~/app/components/layout/ConsentSettingsAcces
 
 const { mdAndUp, mobile } = useDisplay()
 const { $consent } = useNuxtApp()
+const route = useRoute()
 
 // PC(md以上)なら表示、モバイルなら非表示で開始
 const drawer = ref(mdAndUp.value)
@@ -69,7 +70,7 @@ watch(mdAndUp, (isDesktop) => {
     <v-main class="bg-background" d-flex flex-column style="min-height: 100vh;">
       <v-container fluid class="pa-4">
         <slot></slot>
-        <ConsentSettingsAccess :consent="$consent" />
+        <ConsentSettingsAccess :consent="$consent" :announce-fault="route.name !== 'tournaments'" />
       </v-container>
     </v-main>
   </v-app>
