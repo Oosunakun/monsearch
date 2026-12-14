@@ -22,7 +22,7 @@
 ## 通信
 
 - 生成時、地域保留、実効未許可では対象タグ／iframeを生成せず、事前接続・測定通知を行わない。GA4の新規Cookieを作らない。Calendarの許可は大会ページ以外の読み込みを生まない。
-- 実GA4は既存Production条件と実効analytics許可の両方が必要。既存のイベント、固定title・URL加工を保持し、未許可の行動や開始済み検索結果は送らない。通常CI・Local・Previewでは実GA4への送信0件。
+- 実GA4は既存Production条件と実効analytics許可の両方が必要。既存のイベント、固定title・URL加工を保持し、未許可の行動や開始済み検索結果は送らない。通常CI・Local・Previewでは実GA4への送信0件。 公開前の受入では、Local・CI・Develop Previewの証跡とダミーIDによる遮断・模擬試験でアプリからの動作を確認する。Productionの実タグ・実送信は未検証として[T036の最終検証結果](../verification/t036-final-acceptance.md)へ記録する。
 - 正常JPで期限切れを確認でき、文書内の拒否が残っていなければ既定動作に戻る。期限切れだけでは強制再読込せず、退役済みGA4タグを同じ文書で再利用しない。
 - Calendarは実効calendar許可と大会ページに依存し、離脱・実効許可喪失でiframeを除去する。埋め込みと独立した外部リンクを検査する。
 - 保存状態の判定、文書内の停止と永続化の境界は [data-model.md](../data-model.md) を参照。

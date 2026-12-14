@@ -45,10 +45,16 @@ Production相当ではテスト用IDとレスポンス差し替えを使用し�
 - 日本語のCMP・大会ページの実画面、Calendarの実際の埋め込み、MDI、monsearch本体の実機IMEは実環境で未確認。日本語自動試験・合成IMEと [T009の実機IME確認](t009-go.md) はそれぞれの観測範囲で記録する。
 - 実環境のCookie削除範囲、Google実タグの自動イベント・ping・beacon、実際のGA4受信・標準データ除去は未確認。保存不能のまま利用者が手動再読み込みした場合の旧許可と、撤回前に開始済みの通信は残存リスク。
 - 実Pages Functions、配信・Access経路・地域判定・無料枠の実挙動は未確認。地域API障害はローカル模擬で確認した。
-- T028〜T034完了、全38件中34件完了。T035〜T038、実環境QA、公開承認、Issue完了は保留。
+- 当時のタスク編成ではT028〜T034完了、全38件中34件完了。当時のT035〜T038、実環境QA、公開承認、Issue完了は保留。
 
 ## Human Review承認とProduction公開前の残件
 
 > この節はPhase 7のローカル検証を承認した時点の記録。後続のAboutの表示・文言は[最終仕様](../spec.md#機能要件)と[PR #40](https://github.com/Oosunakun/monsearch/pull/40)を参照する。以下の承認・結果・残件は当時の記録として読む。
 
 HumanはPhase 7（T028〜T034）のローカル最終検証結果を承認した。過去の検証結果は上記のとおり。Aboutの文章表現・英語対応はHumanが別途最終調整を予定している。現時点のAboutを維持してPreviewの機能確認を優先し、最終調整・確認はProduction公開承認前の残件とする。[T035 Preview配信・Human QA計画](t035-preview-plan.md)
+
+## T035完了記録時点の進捗（2026-12-14 JST、再編前）
+
+上記はPhase 7までのローカル検証と当時の引き継ぎを記録している。PR #39後の初回Preview QA、PR #40後の詳細QA、PR #41後のDevelop Preview最終確認の結果は[T035の完了記録](t035-preview-plan.md#t035の完了記録2026-12-14-jst)に集約した。Humanの最終承認により`ae9ec6ef04d9af3cc33dca793bcd4cb97fe365aa`でT035が完了し、T001〜T035の35/38件が完了。当時のT036〜T038、Production公開・実環境検証、実GA4送信およびIssue #19の完了は後続管理とする。
+
+同日のHuman Decisionによる再編後の状態と、Phase 7の結果を含む全23要件の証跡は[新T036最終検証結果](t036-final-acceptance.md)を参照する。

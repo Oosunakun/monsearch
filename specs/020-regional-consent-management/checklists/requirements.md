@@ -5,6 +5,8 @@
 **対象**　[Feature 020 仕様](../spec.md)  
 **確認範囲**　Specification工程での文書レビュー。チェックは文書上の基準を満たすことを示す。HumanがSpecificationを2026-12-09に承認済み。実装後の受入判定は後続検証で行う。
 
+2026-12-14 JSTのHuman Decisionによる受入範囲の変更は[最終検証結果](../verification/t036-final-acceptance.md)を参照する。受入はLocal・CI・Develop Previewの証跡に基づき、developで公開前に完結する。このチェックリストの仕様工程の判定は当時の記録として保持する。
+
 ## 記述品質
 
 - [x] CHK001 既存仕様を踏まえ、利用者が地域に応じて選択・検索・大会情報閲覧を行える価値を明記した。

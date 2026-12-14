@@ -14,8 +14,8 @@ Cloudflare Pages Functionsの地域判定を1ドキュメントにつき1回共�
 | 言語・実行環境 | TypeScript strict、Vue SFC、Node.js 22.23.5、npm 12.2.1 |
 | 主な依存 | 既存Nuxt 4.6.4／Vue 3.5.45／Vuetify／Wrangler 4.156.1。新規は `vanilla-cookieconsent@3.3.1` を完全固定し、lockfileをレビューする |
 | 保存 | CMPが管理する `localStorage` の単一キー `monsearch_consent`。地域は文書内メモリーのみ |
-| テスト | 既存Vitest、Vueテスト、Playwrightベースの成果物検証、Preview／Production Human QA |
-| 対象環境 | PagesのProduction／Preview、Local、通常CI、判定APIのない静的ホスト |
+| テスト | 既存Vitest、Vueテスト、Playwrightベースの成果物検証、Develop Preview Human QA、LocalのProduction相当での遮断・模擬試験 |
+| 対象環境 | 受入はLocal・通常CI・Develop Preview、静的ホストの判定APIなしを模擬。Productionはサービス提供 |
 | プロジェクト構成 | 現行SSG＋CSRに判定用Pages Functionを1本追加 |
 | 性能・範囲 | 判定取得は1文書1件・期限1,500 ms。保留中も検索を開始できる。通常JPはCMP UI専用JS／CSSの取得0件。全ページ共通CMP、埋め込みは大会ページのみ |
 | 制約 | GA4実通信は現行のProduction条件を維持。ValueDomain、Direct Upload、既存品質ゲート・ブランチ運用を継承 |
@@ -29,7 +29,7 @@ Cloudflare Pages Functionsの地域判定を1ドキュメントにつき1回共�
 | 原則 | 着手時／設計後 | 根拠 |
 | --- | --- | --- |
 | I 型安全性 | 通過／通過 | 外部JSON・`request.cf`・保存値を `unknown` から狭める。共通判定型・目的型を定義し `any` を導入しない |
-| II テストで保証 | 通過／通過 | 判定、保存状態、安全な失効・撤回、レースを単体と統合で検証し、SSG・実タグ・配信の観測を別途行う |
+| II テストで保証 | 通過／通過 | 判定、保存状態、安全な失効・撤回、レースを単体と統合で検証し、静的成果物と配信入力、遮断・模擬下のタグ連携を照合する |
 | III 段階的な変更 | 通過／通過 | 地域API1本・依存1件・既存ゲートへの統合。旧機能や公開検索URLの改変を抑える |
 | IV 既存アーキテクチャ | 通過／通過 | Nuxtプラグイン・レイアウト、AnalyticsPolicy・transport、既存成果物配信を拡張。同意・検索・Cloudflareの依存を分ける |
 | V Human Review | 通過／通過 | APPROVEDの仕様を維持。計画、依存／コード差分、実配信QAは各承認境界で扱う |
@@ -118,7 +118,7 @@ Nuxtや同意プラグインの初期化失敗で共有状態を使えない場�
 
 - `public/_routes.json` はAPIの完全一致のみを含める。既存 `wrangler.toml` の互換日・フラグを使い、品質ジョブで `wrangler pages functions build functions` を公開ディレクトリ外に実行してコンパイル可否を確認する。 `.output/public` にFunctionソース・Workerバンドルを格納しない。
 - 品質ジョブはFunctionディレクトリ内の許可リスト、共有モジュールの依存閉包、`wrangler.toml`、`package-lock.json` と公開ルーティングのハッシュを記録する。許可リストにない依存を検出したら品質ゲートを失敗させる。配信ジョブは既存のcommit、artifact ID・digest、build-info、branch tip、ダウンロード済み静的資産の検証に入力ハッシュ照合を加え、同じlockfileとWranglerで既存repo rootからDirect Uploadする。ローカルに生成したWorkerとCloudflareが実行するバンドルのバイト同一性はこの鎖で証明しない。
-- 成果物監査は `_routes.json` の厳密な1ファイル例外と品質側のFunction入口に限定して拡張する。余分なルート、内部ファイル、秘密、対象iframe／タグ・先行接続を拒否し、既存の静的出力要件を維持する。通常CIは障害・枠超過相当を模擬し、実環境は別途読み取り検証する。
+- 成果物監査は `_routes.json` の厳密な1ファイル例外と品質側のFunction入口に限定して拡張する。余分なルート、内部ファイル、秘密、対象iframe／タグ・先行接続を拒否し、既存の静的出力要件を維持する。通常CIでは障害・枠超過相当を模擬し、Develop Previewでは承認・証跡がある範囲の配信を確認する。
 
 **2026-12-14 追記**　Repository整合性改善に伴う文書調整。上記の監査範囲は当初計画の記録。現行の監査・ブラウザー検証の範囲は[仕様のNFR-004](spec.md#非機能要件)に従い、判定Functionと同梱ルートの検証に加え、CMP専用JS・CSS双方を識別し、生成HTMLからの先行参照と通常JPでの取得がないことを確認する。
 
@@ -128,4 +128,4 @@ Aboutの日本語基本説明は常時表示し、英語の折りたたみはブ
 
 ## 検証とレビュー出口
 
-[quickstart.md](quickstart.md) の要件対応表を受入証跡の索引とする。新規ロジックの単体／統合、ブラウザー通信と保存、静的監査、検索・計測回帰、Preview Human QA、送信遮断下のProduction Human QA、個別承認後の実GA4送信試験、PII事故手順の机上試験を区別する。現時点で仕様変更を要する未決事項はない。固定版の標準UI・失敗時のタイミング、実タグの遅延通信、実際のCookie有効範囲、Pages配信挙動は実装・QAのゲートとし、成立しなければ対象要件と代案を添えてHumanに戻す。残存リスクは[research.md](research.md)を参照する。
+2026-12-14 JSTのHuman Decisionにより、Local・CI・Develop Previewの検証をもってdevelopで受入を完結させる。[quickstart.md](quickstart.md)の要件対応表と[T036最終検証結果](verification/t036-final-acceptance.md)を受入証跡の索引とする。単体・統合、静的成果物、遮断下の通信・保存、Develop Preview Human QA、PII事故の机上試験を区別する。旧Production Human QAと旧実GA4送信試験は未実施のまま取り下げた。実Googleタグ内部の自動通信、実際のCookie有効範囲、Productionの実環境は受入の未検証事項として扱い、公開後の配信成功確認と通常監視を開発タスクから分離する。

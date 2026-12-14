@@ -34,7 +34,7 @@ node scripts/verify-pages-artifact.mjs
 node scripts/verify-analytics-browser.mjs
 ```
 
-統合ブラウザー試験はPlaywrightのroute interceptでProduction想定originをローカル成果物へ、Googleタグ・計測・Calendarを模擬応答へ差し替え、残る外部要求を遮断する。**ダミーを入れた成果物を実サイトに配信しない。** 検証後は通常の未設定シェルに戻す。ブラウザー試験は送信意図と要求を観測する。実Googleライブラリの内部動作やGA管理画面への集計は実環境で別途確認する。
+統合ブラウザー試験はPlaywrightのroute interceptでProduction想定originをローカル成果物へ、Googleタグ・計測・Calendarを模擬応答へ差し替え、残る外部要求を遮断する。**ダミーを入れた成果物を実サイトに配信しない。** 検証後は通常の未設定シェルに戻す。ブラウザー試験は送信意図と要求を観測する。Google実タグの内部動作・自動通信やGA管理画面への集計は、この受入では未検証とする。
 
 ### CMPのブラウザー試験
 
@@ -66,8 +66,8 @@ Function単体は `request.cf` の模擬を使用する。品質ジョブが本�
 | --- | --- |
 | T1 判定の単体・統合 | `JP`、サポート対象非JP、`XX`、`T1`、欠落、無効型・未知コード、契約外method/queryを確認する。クライアントは遅延、非JSON、304、404、429／5xx、リダイレクト、欠落no-store、タイムアウト・中断後の応答を `unknown` とする。直リンクと複数SPA遷移で取得1回。hard reloadは新規、BFCache復帰は元の判定を共有。Network上でquery、Referer、再利用がない |
 | T2 保存・実効許可の単体とブラウザー | 正常JPの記録なし、期限切れ、保存済みの片側・両側拒否、非JP／不明の未選択・4組合せ、旧revision、破損、読み取り例外で表に一致。182日の直前と到来、通常閲覧、無変更保存、実変更、地域切替を時計モックや別文書で比較。期限と設定が意図せず更新されない。アプリは正規キー1個だけを参照 |
-| T3 CMPの状態・UX | 初期化失敗、保存・読取り失敗、同時callback、遅延callback、保存直後と別タブ変更の競合、キー消去、BFCache、タイマー休止からの復帰、失敗後の同一選択再試行。古い結果で拒否ゲートが開かない。日英・英語fallback、通常画面と404・エラー画面の直接流入／SPA遷移、PC／モバイル、キーボード操作とフォーカス、IME中のバナーを確認。通常JPのCMP専用JS／CSS要求は0。Preview・Local・Production相当で両カテゴリ・文言・保存動作が一致 |
-| T4 GA4の抑止・撤回 | Production相当のローカルmockでタグ、collect、ping、beaconを捕捉。未許可、Preview・Local・CI、別originで実通信0。遅延loadと撤回でqueueを無効にする。4同意パラメーター、config順序、広告抑止を確認する。JPで拒否保存に成功した場合は同じquery／hashへ1回再読込して通信0、他目的維持。保存不能・削除のみでは再読込0・当該文書の停止とメッセージを確認。長時間タブの期限切れは下のT4追加ケースに従い、地域・実効許可・拒否ラッチ・タグ世代ごとに判定 |
+| T3 CMPの状態・UX | 初期化失敗、保存・読取り失敗、同時callback、遅延callback、保存直後と別タブ変更の競合、キー消去、BFCache、タイマー休止からの復帰、失敗後の同一選択再試行。古い結果で拒否ゲートが開かない。日英・英語fallback、通常画面と404・エラー画面の直接流入／SPA遷移、PC／モバイル、キーボード操作とフォーカス、IME中のバナーを確認。通常JPのCMP専用JS／CSS要求は0。Develop Preview・LocalのProduction相当／Preview相当で両カテゴリ・文言・保存動作が一致 |
+| T4 GA4の抑止・撤回 | Production相当のローカルmockで、タグ取得とアプリからの計測コマンド・模擬要求を捕捉する。Google実タグ内部のping・beaconは観測範囲外。未許可、Preview・Local・CI、別originで実通信0。遅延loadと撤回でqueueを無効にする。4同意パラメーター、config順序、広告抑止を確認する。JPで拒否保存に成功した場合は同じquery／hashへ1回再読込して通信0、他目的維持。保存不能・削除のみでは再読込0・当該文書の停止とメッセージを確認。長時間タブの期限切れは下のT4追加ケースに従い、地域・実効許可・拒否ラッチ・タグ世代ごとに判定 |
 | T5 GA4と検索の回帰 | 既存mockで初回・成功遷移ごとのPV1件。固定title、origin化した外部referrer、加工済み内部referrer、Allowlist・hash除外、上限1,000／420文字とフラグを比較。簡易・詳細、同一URL、0件、全件数、表示条件変更、履歴、retry、pending連続、許可前に開始した検索、遅延・離脱後の結果を検査。遡及0。地域保留・失敗、CMP失敗で検索URL・結果集合・ページ送り・再試行が既存と一致 |
 | T6 Calendar | 大会ページのみ許可後iframe1件、拒否・実効失効・離脱で0件。通常の未許可時は非表示案内、障害時はカレンダー枠とフッターで同じ原因別説明と再読み込みボタンを確認する。枠内だけがライブ通知し、両方から共通の再試行を実行できる。どちらも同一URLの外部リンク、別タブ、安全属性、Google方針導線、クレジットを確認。iframe titleとno-referrer維持。hover・viewport・focus時に外部先行通信0。クリックに伴う埋め込み選択変更0 |
 | T7 静的監査と配信 | 既存prerender画面とfallbackにタグ／iframe／preconnect等がない。ルート設定がAPIのみ、Function・Workerソースや内部資産等は公開外。CMPアセットに初期HTMLの先行読込・通常JPの要求がない。品質・配信間の入力ハッシュと静的成果物IDが一致し、変更済み入力や不正ルーティングでは失敗。障害時もHTML・画像・カードデータが利用可能 |
@@ -111,10 +111,9 @@ Function単体は `request.cf` の模擬を使用する。品質ジョブが本�
 
 承認されたデプロイ後に `develop.monsearch.pages.dev` を既存Access手順で開く。NetworkのPreserve logとStorageを使用し、直接アクセス／SPA、ページ消失時のfallback、no-store・referrer抑止、通常JPのJS／CSS、Calendarの既存外部リンクを確認する。海外・不明は資格情報が許す試験経路またはブラウザー応答差し替えを使う。実Cloudflare判定と差し替え結果は証跡上で区別する。GA4の選択操作は同じUIで確認し、実GA4要求0件とする。429／503・SPA fallback・遅延は模擬し、実無料枠の消費試験は行わない。
 
-### Production
+### 最終集約（T036）とProductionの運用
 
-1. **実サイトでのQAの承認**を得てから `monsearch.gifumoko.net` で検証する。専用ブラウザープロファイルで最初の遷移前にGAタグ・測定エンドポイントへの外向き要求を遮断し、試行された要求と実送信0件を記録する。未許可時の要求の試行が0件であること、許可・撤回・期限・外部リンク・画面の挙動を先に確認する。許可後のアプリによる要求順・Cookie制御は上記のローカルmockでも検証し、この段階の結果を実Googleタグの挙動とは区別する。
-2. **実GA4への検証データ送信の個別承認**を別に取得した場合のみ、対象プロパティ、試験時間帯、操作者、件数・合成検索値を記録して、対象ブラウザーの遮断を解除する。実タグと同意の条件下で既存3イベントと標準 `first_visit`、`session_start`、`user_engagement` を観測する。 `dl`、`dr`、`dt` 等を既存契約と比較し、未知値・hash・外部referrerのpath/queryの混入、重複PVがないことを確認する。撤回より前に開始済みの要求と、撤回・離脱・再読込後の新規要求を区別し、後者0件を合格とする。Cookieの名前・Domain・Path、既存の除去と拡張計測の前提は権限を持つHumanが確認する。入力・証跡に個人情報を含めない。個別の送信承認がなければ、この段階は未実施として記録する。
+T035後に、Local・CI・Develop Previewの既存結果を23要件と照合し、Human Decision、未検証事項と残存リスク、Production公開前の受入判定を[最終検証結果](verification/t036-final-acceptance.md)に集約する。2026-12-14 JSTのHuman Decisionにより、ProductionでのHuman QAと実GA4試験送信は受入の対象から外した。Productionの配信成功確認と通常監視は公開後の運用として管理し、記録更新だけを目的とする再リリースは行わない。Issue #19の完了判断は公開と区別する。
 
 各QAは環境、commit／artifact、時刻、地域・同意状態、Network許可／抑止とCookieの観測範囲、模擬の有無、結果、未確認点を記録する。現行の配信ルール・GA4設定に観測だけでは解決できない差があれば、設定変更の承認を独立して扱う。
 
@@ -124,24 +123,24 @@ Function単体は `request.cf` の模擬を使用する。品質ジョブが本�
 | --- | --- |
 | FR-001 | T1、T7、Preview |
 | FR-002 | T2、T3、T4、T6 |
-| FR-003 | T2、T3、Preview・Production |
+| FR-003 | T2、T3、Develop Preview、LocalのProduction相当 |
 | FR-004 | T2、T3、T4 |
 | FR-005 | T1、T2、T3、T4、T6、T7 |
-| FR-006 | T4、T7、Preview・Production |
-| FR-007 | T4、T5、Production |
-| FR-008 | T2、T3、T4、Production |
+| FR-006 | T4、T7、Develop Preview、LocalのProduction相当（模擬） |
+| FR-007 | T4、T5、LocalのProduction相当（模擬） |
+| FR-008 | T2、T3、T4、LocalのProduction相当（模擬） |
 | FR-009 | T3、T6、T7、Preview |
 | FR-010 | T6、T7、T8、Preview |
-| FR-011 | T1、T2、T5、T8、Production |
+| FR-011 | T1、T2、T5、T8、Localの共有コンテキスト・模擬送信 |
 | FR-012 | T8 |
 | FR-013 | T3、T6、T8 |
 | NFR-001 | T1、T3、T5 |
 | NFR-002 | T1、T2、T7、静的ホスト模擬 |
 | NFR-003 | T3 |
-| NFR-004 | T7、Preview・Production |
+| NFR-004 | T7、Develop Preview、CI配信入力照合 |
 | NFR-005 | T2、T3、T7、証跡レビュー |
 | SC-001 | T1、T2、T3、T5、Preview |
-| SC-002 | T4、T6、T7、Preview・Production |
-| SC-003 | T2、T3、T4、Production |
-| SC-004 | T3、T4、T5、Preview・Production |
-| SC-005 | T1、T3、T7、T8、Preview・Production |
+| SC-002 | T4、T6、T7、Develop Preview、LocalのProduction相当（模擬） |
+| SC-003 | T2、T3、T4、LocalのProduction相当（模擬） |
+| SC-004 | T3、T4、T5、Develop Preview、LocalのProduction相当（模擬） |
+| SC-005 | T1、T3、T7、T8、Develop Preview、CI、T036の証跡集約 |
