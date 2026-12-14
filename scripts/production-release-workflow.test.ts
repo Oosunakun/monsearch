@@ -16,7 +16,7 @@ const evaluate = (text: string, change: Record<string, unknown> = {}, enabled = 
     needs: { quality: { result: qualityResult }, deploy: { result: deployResult } }, vars: { PRODUCTION_RELEASE_TAG_ENABLED: enabled } }, { timeout: 100 })
 const deployScript = deploy.split('      - name: Deploy to Cloudflare Pages\n')[1]!.split('        run: |\n')[1]!.replace(/^ {10}/gm, '')
 
-describe('R34 Workflowの認証・条件・Summary契約', () => {
+describe('Production配信Workflowの権限・実行条件・Summary契約', () => {
   it('既存triggerはbranchのみ、dispatchやタグpushは追加しない', () => {
     expect(source.split('permissions:')[0]).toBe('name: Cloudflare Pages CI/CD\n\non:\n  pull_request:\n    branches: [main, develop, chore/release-preparation]\n  push:\n    branches: [chore/release-ci-cd, chore/release-pages-cd, chore/release-preparation, develop, main]\n\n')
     expect(source).not.toMatch(/workflow_dispatch|workflow_run|continue-on-error/)

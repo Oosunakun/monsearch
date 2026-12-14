@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { readFile, stat, readdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resolve, extname, sep } from 'node:path'
 import { chromium } from 'playwright-core'
-import { isCmpAsset } from './verify-analytics-artifact.mjs'
+import { identifyCmpAssets } from './verify-analytics-artifact.mjs'
 
 // 本番originをPlaywrightのrouteでローカルartifactへ差し替える。外部へ送信しない。
 const root = resolve(process.argv[2] || '.output/public')
 const origin = 'https://monsearch.gifumoko.net'
 const enabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
+const assetPaths = (await readdir(resolve(root, '_nuxt'))).map(name => '_nuxt/' + name)
+const cmpFiles = identifyCmpAssets(assetPaths, path => readFileSync(resolve(root, path), 'utf8'))
 const browser = await chromium.launch({
   executablePath: process.env.ANALYTICS_BROWSER_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   headless: true,
@@ -16,13 +19,6 @@ const browser = await chromium.launch({
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' }
 try {
   const requests = []
-  const cmpFiles = new Set()
-  for (const name of await readdir(resolve(root, '_nuxt'))) {
-    if (!/\.(?:js|css)$/.test(name)) continue
-    const source = await readFile(resolve(root, '_nuxt', name), 'utf8')
-    if (isCmpAsset(source)) cmpFiles.add('/_nuxt/' + name)
-  }
-  assert(cmpFiles.size > 0, 'CMP assets must be identifiable')
   let tagRequests = 0
   let blocked = false
   let datasetFailure = false
@@ -197,7 +193,7 @@ try {
     assert.equal(tagRequests, 0)
     assert.equal((await context.cookies()).filter(cookie => cookie.name.startsWith('_ga')).length, 0)
   }
-  const normalJpCmpRequests = requests.filter(path => cmpFiles.has(path))
+  const normalJpCmpRequests = requests.filter(path => cmpFiles.has(path.slice(1)))
   console.log('PASS JP search events and origin policy')
   const requestsBeforeFork = tagRequests
   const fork = await context.newPage()

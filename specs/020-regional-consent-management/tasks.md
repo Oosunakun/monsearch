@@ -1,10 +1,10 @@
 # Tasks — Feature 020 地域別同意管理
 
 **状態** APPROVED\
-**対象** R35／Issue #19、`feature/regional-consent-management`\
+**対象** Feature 020／Issue #19、`feature/regional-consent-management`\
 **設計資料** [APPROVED仕様](spec.md)、[APPROVED Plan](plan.md)、[調査](research.md)、[状態モデル](data-model.md)、[地域判定API](contracts/consent-region.md)、[共通CMP契約](contracts/consent-behavior.md)、[検証手順](quickstart.md)、[要求チェックリスト](checklists/requirements.md)
 
-このチェックリストは実装承認後の作業順序を示す。すべて未着手。実環境での検証は記載の個別承認を得てから行う。
+このチェックリストは実装承認後の作業順序と、各タスクのチェック欄による進捗を示す。実環境での検証は記載の個別承認を得てから行う。
 
 ## 形式と配置
 
@@ -75,7 +75,7 @@
 
 ドキュメント・帰属と品質ゲートを揃える。ローカル実装検証の結果、実環境QAの結果、公開承認、Issue完了はそれぞれ別に記録する。
 
-- [X] T028 [P] `app/pages/about/index.vue`、`app/utils/mockData/about.ts`、`app/pages/about/index.test.ts` の日英説明に目的・送信先、182日、撤回、JP拒否時の設定、Google外部遷移、PII注意、Google Fonts／jsDelivrの既存開示を反映する。 （前提 T011、T014）
+- [X] T028 [P] `app/pages/about/index.vue`、`app/utils/mockData/about.ts`、`app/pages/about/index.test.ts` の日英説明に目的・送信先、182日、撤回、JP拒否時の設定、Google外部遷移、PII注意、Google Fonts／jsDelivrの既存開示を反映する。 （前提 T011、T014） v1.2.0の最終表示・開示範囲は[FR-013](spec.md#機能要件)を参照。
 - [X] T029 [P] `README.md` と `public/third-party-notices.txt` に使用技術および固定版の必要な著作権表示とMIT全文を既存形式で追記する。 （前提 T001）
 - [X] T030 [P] `docs/analytics.md` に固定title等の既存計測契約、環境と同意、停止・調査・削除検討／追跡・再発防止・承認後再開、保持14か月と同意182日の扱い、標準除去と実設定の確認区分を反映する。 （前提 T018、T023）
 - [X] T031 `quickstart.md` と `.github/workflows/pages-ci-cd.yml` に従い、実装後の品質Gateとしてlint・Nuxt typecheck・Vitest全体（既存＋新規単体）・generateを実行し、個別の合否と未実施を記録する。Windowsでは `npm.cmd` と `.\\node_modules\\.bin\\nuxt.cmd typecheck` を使用する。 （前提 T012、T027、T028、T029、T030）

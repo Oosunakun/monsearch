@@ -1,14 +1,20 @@
 # T035 Preview配信・Human QA計画
 
-**状態** v1.2.0の範囲・統合経路はHuman確定。Preview配信とT035の実施は別途承認待ち。
+**状態** v1.2.0の範囲・統合経路はHuman確定。[developへの統合記録](#v120の統合経路)を追記した。T035の完了判定は保留。
 
-**確認対象** Feature 020／R35／Issue #19。方針同期の基準HEADは `4024aab5bc190c4fd35b302e6dfb550df070c619`。配信候補の最終SHAはPRで確定する。
+**確認対象** Feature 020／Issue #19。当初の方針同期の基準HEADは `4024aab5bc190c4fd35b302e6dfb550df070c619`。当初は配信候補の最終SHAをPRで確定する計画だった。
 
 承認済みの[仕様](../spec.md)・[Implementation Plan](../plan.md)・[タスク](../tasks.md)・[quickstart](../quickstart.md)に従う。T001〜T034が完了し、T035〜T038は未完了。[Phase 7のHuman承認とAbout残件](phase-7-local.md#human-review承認とproduction公開前の残件)を引き継ぐ。
 
-## 確定したリリース方針
+## v1.2.0の統合経路
 
-- **v1.2.0はR35／Issue #19（Feature 020）の単独リリース。** 他のIssueは対象外。
+当初は複数案件向けの統合ブランチ運用を想定していた。Human承認後、単独リリースでは `integration/next-release` を経由せずにdevelopへ統合する方針を採用した。[PR #39](https://github.com/Oosunakun/monsearch/pull/39)でFeature 020をdevelopへ統合し、[PR #40](https://github.com/Oosunakun/monsearch/pull/40)で最終UI・文章と更新履歴を同ブランチへ統合した。PR #40のマージコミットは `15c891a8146959cf724f4753824a0903f220bc73`。
+
+Productionへ進む場合はdevelopからmainへの差分と候補SHA、更新履歴を照合し、Productionの公開承認を別に得る。今回の統合記録はT035の完了・公開承認・実GA4送信を記録するものではない。
+
+## 確定したリリース方針（方針同期時の記録）
+
+- **v1.2.0はFeature 020／Issue #19の単独リリース。** 他のIssueは対象外。
 - 統合経路は `feature/regional-consent-management → develop → main`。 `integration/next-release` は複数Issueの統合用で、単独リリース時は使用任意。今回は経由しない。SpecificationのNFR-004に記載された経路に対し、このリリースでは今回のHuman Decisionを適用する。品質ゲートとDirect Uploadは既存の手順に従う。
 - About等のHuman最終調整はProduction公開前に完了する。v1.2.0の更新履歴はPRの最終コミットで追記し、PRの差分と成果物のバージョンを照合する。今回の変更は方針・計画の同期。
 
@@ -27,13 +33,13 @@
 
 現行 `develop.monsearch.pages.dev/` は未認証HTTP要求をAccessログインへ302で転送した。これは既存aliasの入口の確認。認証後の到達、実効ポリシー、候補配信の個別URLやAPI・静的資産の保護は下記のQAに残る。[Cloudflare Pages Preview](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
 
-## 承認後の配信手順
+## 承認後の配信手順（方針同期時の計画）
 
-1. HumanがPRの候補SHA、R35のみの差分、統合・Preview配信・QAの実施を承認する。 `develop` と `main` の先端を再照合し、予定外の差分があれば再確認する。既存Accessの対象者と適用先、Pages `monsearch` のProduction branchが `main` であること、既存のCloudflare認証情報が使えることを、権限のあるHumanが値を記録せず確認する。
+1. HumanがPRの候補SHA、Feature 020／Issue #19の差分、統合・Preview配信・QAの実施を承認する。 `develop` と `main` の先端を再照合し、予定外の差分があれば再確認する。既存Accessの対象者と適用先、Pages `monsearch` のProduction branchが `main` であること、既存のCloudflare認証情報が使えることを、権限のあるHumanが値を記録せず確認する。
 2. `feature/regional-consent-management → develop` のPRで、最終コミットに `app/utils/mockData/items/about_release_note.json` のv1.2.0更新履歴を含める。Files changedとhead SHAを確認し、最終SHAで `monsearch-quality` の合格を待つ。品質検査は固定版Node/npm、clean install、lint、typecheck、Vitest、SSG generate、静的成果物監査、build-info照合、Functions独立ビルド、配信入力のSHA-256、作業ツリー検査を含む。PRの検査と `develop` へのpushによる配信は別の工程。
 3. Preview配信承認後にdevelop宛てPRをマージする。 `develop` へのpushで品質検査を再実行し、削除イベントを除く初回実行（`run_attempt == 1`）の成功時にだけ配信へ進む。 `develop` ではGA4無効・測定IDなし。配信Jobは同一Runのartifact ID・digest、build-info、SHA-256指紋、イベントSHAと現行branch tipを照合し、 `monsearch` の `develop` へWrangler Direct Uploadする。Functionsは `functions/api/consent-region.ts` と共有型を使用し、 `_routes.json` の対象は `/api/consent-region` のみ。静的資産は検証済み `.output/public` を用いる。[Workflow](../../../.github/workflows/pages-ci-cd.yml)・[Direct Uploadの公式手順](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 4. Actions Run、対象SHA、artifact ID、Pages Deployment ID、alias、個別URLを記録し、対象版であることを照合する。未認証時に配信資産が取得できる、品質検査が失敗する、SHA・指紋・配信先が不一致のいずれかなら後続QA・昇格を保留する。再実行での配信や手動Uploadは使わず、復旧は既存の運用手順とHuman判断に従う。 `main` への統合・本番配信・実GA4送信は個別の後続承認で扱う。
-5. T035のPreview Human QA結果を記録する。About等のHuman最終調整をProduction公開前に済ませる。調整で配信内容が変わる場合は、変更後の候補を品質ゲートに通し、該当するPreview項目を再確認する。 `develop → main` のPRではR35の単独差分、v1.2.0の更新履歴と最終候補のSHAを再照合し、Production公開の個別承認を待つ。
+5. T035のPreview Human QA結果を記録する。About等のHuman最終調整をProduction公開前に済ませる。調整で配信内容が変わる場合は、変更後の候補を品質ゲートに通し、該当するPreview項目を再確認する。 `develop → main` のPRではFeature 020／Issue #19の単独差分、v1.2.0の更新履歴と最終候補のSHAを再照合し、Production公開の個別承認を待つ。
 
 ## Preview Human QA
 

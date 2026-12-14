@@ -1,6 +1,6 @@
 # Phase 1 検証ガイド — Feature 020
 
-実装後に実行する手順。現在のPlan工程では依存インストール、配信、タグへの送信、管理画面変更を行っていない。判定APIは[HTTP契約](contracts/consent-region.md)、画面は[共通CMP契約](contracts/consent-behavior.md)、判定・保存の組合せは[data-model.md](data-model.md)を使用する。
+Feature 020の検証手順をまとめる。判定APIは[HTTP契約](contracts/consent-region.md)、画面は[共通CMP契約](contracts/consent-behavior.md)、判定・保存の組合せは[data-model.md](data-model.md)を参照する。初回の実装前計画と各Phaseの実施結果はPlanと検証証跡に記録している。
 
 ## 1. Local・通常CI
 
@@ -11,12 +11,17 @@ npm.cmd ci --include=dev --no-audit --no-fund
 npm.cmd run lint
 .\node_modules\.bin\nuxt.cmd typecheck
 npm.cmd run test -- --run
-$env:NUXT_PUBLIC_SITE_URL = 'https://develop.monsearch.pages.dev'
+$env:NUXT_PUBLIC_SITE_URL = ''
+$env:NUXT_PUBLIC_ANALYTICS_ENABLED = 'false'
+$env:NUXT_PUBLIC_ANALYTICS_MEASUREMENT_ID = ''
+$env:NUXT_PUBLIC_ANALYTICS_ALLOWED_ORIGIN = ''
+$env:NUXT_PUBLIC_ANALYTICS_ENVIRONMENT = ''
 npm.cmd run generate
 node scripts/verify-pages-artifact.mjs
+node scripts/verify-analytics-browser.mjs
 ```
 
-`verify-pages-artifact.mjs` から呼び出す `verify-analytics-artifact.mjs` で、無効設定と有効なダミー設定の生成物をそれぞれ監査する。有効設定のブラウザー検証は [docs/analytics.md](../../docs/analytics.md) の既存ダミー値を利用し、環境変数を設定した同じシェルで再生成する。 `ANALYTICS_BROWSER_PATH` は必要時にローカルブラウザーへのパスを指定する。
+ここで生成するPreview相当の成果物では、品質Workflowと同じく公開originと測定IDを設定しない。静的監査とブラウザー試験は、CMP専用JSとCSSをどちらも識別できた場合だけ取得抑制の検証に進む。次に[GA4運用資料](../../docs/analytics.md#ローカルと実環境の検証)と同じダミー値でProduction相当の成果物を別に生成し、生成時の環境を維持して両試験を実行する。
 
 ```powershell
 $env:NUXT_PUBLIC_SITE_URL = 'https://monsearch.gifumoko.net'
@@ -29,7 +34,25 @@ node scripts/verify-pages-artifact.mjs
 node scripts/verify-analytics-browser.mjs
 ```
 
-既存Playwrightスクリプトのroute interceptを拡張し、Production想定originをローカル成果物へ、Googleタグ・計測・Calendarは捕捉済みの応答へ固定し、その他の外部要求を遮断する。**ダミーを入れた成果物を実サイトに配信しない。** 検証後は通常の未設定シェルに戻す。Browserテストは送信意図とブラウザーから見た要求を確認する。実Googleライブラリの内部動作やGA管理画面への集計はここで検証しない。
+統合ブラウザー試験はPlaywrightのroute interceptでProduction想定originをローカル成果物へ、Googleタグ・計測・Calendarを模擬応答へ差し替え、残る外部要求を遮断する。**ダミーを入れた成果物を実サイトに配信しない。** 検証後は通常の未設定シェルに戻す。ブラウザー試験は送信意図と要求を観測する。実Googleライブラリの内部動作やGA管理画面への集計は実環境で別途確認する。
+
+### CMPのブラウザー試験
+
+依存がインストール済みの状態で、リポジトリルートから実行する。スクリプト自身がローカルNuxtを起動するため、同じ対象ディレクトリで起動中の開発サーバーと並行して実行する場合は作業ディレクトリを分ける。
+
+| コマンド | 対象と合格条件 |
+| --- | --- |
+| `node scripts/verify-cmp-browser.mjs` | 実パッケージの固定版CMPを専用fixtureで実行する。[保存・遮断・フォーカス等の境界ケース](#固定版cmpの境界試験)がすべて通ること |
+| `node scripts/verify-cmp-browser.mjs --app` | 実アプリで地域別の表示、検索・404、Calendarの埋め込みと別タブ導線、障害時の復旧が全ケースで期待と一致すること |
+| `node scripts/verify-cmp-browser.mjs --consent-faults` | 実アプリの読取り障害に絞る。日英の文言、カレンダー枠とフッターの表示順、操作領域、キーボードフォーカス、ライブ通知1箇所、両ボタンからの再試行と復旧を確認する |
+
+地域APIは試験側で差し替える。外部通信を遮断し、Calendarの通信を観測するケースではローカルの模擬応答を返す。実GA4を送信しない。
+
+### ブラウザーの実行環境
+
+CMP試験とGA4統合ブラウザー試験はローカルにインストール済みのChromium系ブラウザーを使用する。既定値は標準Windows版Edgeの `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`。別の配置やOSでは、実行前に `ANALYTICS_BROWSER_PATH` を利用可能なブラウザー実行ファイルの絶対パスに設定する。
+
+### 地域判定APIのローカル確認
 
 Function単体は `request.cf` の模擬を使用する。品質ジョブが本番と同じWrangler・互換日・フラグで、公開外の出力へFunctionをコンパイルする。必要に応じて、生成物とFunctionのルート接続を以下で確認する。LocalのCloudflare地域メタデータで実地域を証明しない。
 
@@ -46,9 +69,9 @@ Function単体は `request.cf` の模擬を使用する。品質ジョブが本�
 | T3 CMPの状態・UX | 初期化失敗、保存・読取り失敗、同時callback、遅延callback、保存直後と別タブ変更の競合、キー消去、BFCache、タイマー休止からの復帰、失敗後の同一選択再試行。古い結果で拒否ゲートが開かない。日英・英語fallback、通常画面と404・エラー画面の直接流入／SPA遷移、PC／モバイル、キーボード操作とフォーカス、IME中のバナーを確認。通常JPのCMP専用JS／CSS要求は0。Preview・Local・Production相当で両カテゴリ・文言・保存動作が一致 |
 | T4 GA4の抑止・撤回 | Production相当のローカルmockでタグ、collect、ping、beaconを捕捉。未許可、Preview・Local・CI、別originで実通信0。遅延loadと撤回でqueueを無効にする。4同意パラメーター、config順序、広告抑止を確認する。JPで拒否保存に成功した場合は同じquery／hashへ1回再読込して通信0、他目的維持。保存不能・削除のみでは再読込0・当該文書の停止とメッセージを確認。長時間タブの期限切れは下のT4追加ケースに従い、地域・実効許可・拒否ラッチ・タグ世代ごとに判定 |
 | T5 GA4と検索の回帰 | 既存mockで初回・成功遷移ごとのPV1件。固定title、origin化した外部referrer、加工済み内部referrer、Allowlist・hash除外、上限1,000／420文字とフラグを比較。簡易・詳細、同一URL、0件、全件数、表示条件変更、履歴、retry、pending連続、許可前に開始した検索、遅延・離脱後の結果を検査。遡及0。地域保留・失敗、CMP失敗で検索URL・結果集合・ページ送り・再試行が既存と一致 |
-| T6 Calendar | 大会ページのみ許可後iframe1件、拒否・実効失効・離脱で0件。未許可やCMP失敗でも説明と同一URLの外部リンク、別タブ、安全属性、Google方針導線、クレジットを確認。iframe titleとno-referrer維持。hover・viewport・focus時に外部先行通信0。クリックに伴う埋め込み選択変更0 |
+| T6 Calendar | 大会ページのみ許可後iframe1件、拒否・実効失効・離脱で0件。通常の未許可時は非表示案内、障害時はカレンダー枠とフッターで同じ原因別説明と再読み込みボタンを確認する。枠内だけがライブ通知し、両方から共通の再試行を実行できる。どちらも同一URLの外部リンク、別タブ、安全属性、Google方針導線、クレジットを確認。iframe titleとno-referrer維持。hover・viewport・focus時に外部先行通信0。クリックに伴う埋め込み選択変更0 |
 | T7 静的監査と配信 | 既存prerender画面とfallbackにタグ／iframe／preconnect等がない。ルート設定がAPIのみ、Function・Workerソースや内部資産等は公開外。CMPアセットに初期HTMLの先行読込・通常JPの要求がない。品質・配信間の入力ハッシュと静的成果物IDが一致し、変更済み入力や不正ルーティングでは失敗。障害時もHTML・画像・カードデータが利用可能 |
-| T8 開示・PII事故手順 | Aboutの日英、Googleと既存外部資産開示、README・公開MIT帰属、運用手順を照合。PII混入を架空事例で机上演習し、停止、証跡・対象期間の特定、権限者の削除手順、再発防止、承認後再開を追える。Googleへの架空PII試験送信や削除申請は不要 |
+| T8 開示・PII事故手順 | 日本語の基本説明、非日本語優先時だけ表示する英語の折りたたみ、英語版の地域・182日・変更方法、その他の外部通信の一般説明、大会ページのCalendar別タブの注意書き、README・公開MIT帰属、運用手順を照合。PII混入を架空事例で机上演習し、停止、証跡・対象期間の特定、権限者の削除手順、再発防止、承認後再開を追える。Googleへの架空PII試験送信や削除申請は不要 |
 
 ### T3 404・エラー画面の設定導線
 
