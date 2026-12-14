@@ -232,7 +232,7 @@ try {
     if (analytics === calendar) await btn(trial, analytics ? 'Allow all' : 'Reject all').click()
     else {
       await trial.locator('.calendar-placeholder').getByRole('button', { name: 'Consent settings', exact: true }).click()
-      await trial.getByRole('checkbox', { name: analytics ? 'Analytics' : 'Tournament calendar', exact: true }).check()
+      await trial.getByRole('checkbox', { name: analytics ? 'Analytics' : 'Calendar', exact: true }).check()
       await btn(trial, 'Save settings').click()
     }
     await consentState(trial, { analytics, calendar })
@@ -401,7 +401,7 @@ try {
     assert.equal((await noWrite.cookies()).filter(cookie => cookie.name.startsWith('_ga')).length, 0)
     assert.deepEqual(await settleTraffic(write), beforeSaveFailure, 'a failed save must not resume measurement')
     await write.evaluate(() => { window.fixtureBlockSave = false })
-    await btn(write, 'Retry consent settings').click()
+    await btn(write, 'Reload consent settings').click()
     await write.getByRole('checkbox', { name: 'Analytics', exact: true }).uncheck()
     await Promise.all([write.waitForEvent('domcontentloaded'), btn(write, 'Save settings').click()])
     await consentState(write, { analytics: false, calendar: true, error: null })

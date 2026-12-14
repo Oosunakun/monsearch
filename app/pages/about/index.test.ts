@@ -15,7 +15,7 @@ const mountPage = () => mount(AboutPage, { global: { stubs: {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Aboutのアクセス解析説明', () => {
-  it('日本語ではProductionの7項目と外部通信の開示を表示する', async () => {
+  it('日本語の開示を承認済みの順序と文言で表示する', async () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP')
     const wrapper = mountPage()
     try {
@@ -27,19 +27,16 @@ describe('Aboutのアクセス解析説明', () => {
         '収集情報：Cookie等を利用し、閲覧ページや検索条件を含むURL、検索機能の利用状況、アクセス環境（地域・ブラウザーなど）に関する情報をGoogleへ送信します。',
         'データ保持：GA4のユーザー単位・イベント単位データの保持期間は14か月に設定しています。この設定は標準の集計レポートやCookieには適用されません。',
         '個人情報：GA4の標準データ除去機能を利用しますが、個人情報の送信を完全に防ぐものではありません。検索欄に個人情報を入力しないでください。',
+        '停止方法：GA4を停止するには、Google公式のオプトアウト案内をご参照ください。利用できるブラウザーには制限があります。',
+        'Googleカレンダー：大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。',
+        'その他の外部通信：フォントやアイコン等を読み込む際、IPアドレスなどの情報が各提供元へ送信されることがあります。',
         '詳細情報：Googleによる情報の利用およびGoogleのプライバシーポリシーをご確認ください。',
-        'Googleカレンダー：大会情報ページでは、Googleカレンダーの読み込みに伴い、IPアドレス等の情報がGoogleへ送信されます。詳しくはGoogleのプライバシーポリシーをご確認ください。',
-        'その他の外部通信：表示に使うフォントとアイコンの取得時に、Google FontsとjsDelivrへIPアドレス等が送られることがあります。この通信は同意設定の対象外です。',
-        '停止方法：Google公式のオプトアウト案内をご参照ください。利用できるブラウザーには制限があります。',
       ])
       expect(content.find('details').exists()).toBe(false)
       expect(list.findAll('a').map(link => link.attributes('href'))).toEqual([
+        'https://support.google.com/analytics/answer/181881?hl=ja',
         'https://policies.google.com/technologies/partner-sites',
         'https://policies.google.com/privacy',
-        'https://policies.google.com/privacy',
-        'https://developers.google.com/fonts/faq/privacy',
-        'https://www.jsdelivr.com/terms/privacy-policy',
-        'https://support.google.com/analytics/answer/181881?hl=ja',
       ])
       expect(list.findAll('a').every(link => !link.attributes('target'))).toBe(true)
     } finally { wrapper.unmount() }
@@ -56,20 +53,21 @@ describe('Aboutのアクセス解析説明', () => {
       expect(details.get('summary').text()).toBe('Privacy information in English')
       const list = details.get('ul.about-notice-list')
       const items = list.findAll('li').map(item => item.text().replace(/^([^:]+):\s+/, '$1: '))
-      expect(items).toHaveLength(9)
-      expect(items).toEqual(expect.arrayContaining([
-        'Region and consent: Depending on your region, you may be asked whether to allow Google Analytics and the embedded Google Calendar; your choices are stored for 182 days and can be changed in Consent settings.',
-        'Analytics data retention: Google Analytics 4 user- and event-level data is retained for 14 months. This setting does not apply to standard aggregated reports or cookies. Consent choices are stored for 182 days.',
-        'Data sent to Google: When GA4 is enabled on the production site, it uses cookies and receives information about page visits, reporting URLs that can include search terms, search usage, and your access environment, such as region and browser.',
-        'Google Calendar: The embedded calendar loads only on the Tournaments page when enabled and sends information such as your IP address to Google. The external link opens Google Calendar in a new tab regardless of your choice and does not change your consent for the embedded calendar. The Google Privacy Policy applies there.',
-      ]))
+      expect(items).toEqual([
+        'Purpose: We use Google Analytics 4 (GA4) to improve card search and help operate this site.',
+        'Data sent to Google: Cookies and similar technologies are used to send Google information about the pages you visit, URLs that may contain your search criteria, your use of the search feature, and your access environment (such as your region and browser).',
+        'Analytics data retention: Google Analytics 4 user- and event-level data is retained for 14 months. This setting does not apply to standard aggregated reports or cookies.',
+        'Personal information: GA4 data redaction cannot catch every instance of personal information. Do not enter personal information in search fields.',
+        'GA4 opt-out: To opt out of GA4, see Google\'s official opt-out instructions. Availability is limited to supported browsers.',
+        'Google Calendar: When the embedded Google Calendar is loaded on the Tournaments page, information such as your IP address is sent to Google.',
+        'Region and consent: Depending on your region, you may be asked to choose separately whether to allow Google Analytics and the embedded Google Calendar. Your choices are stored for 182 days and can be changed in Consent settings.',
+        'Other external requests: When fonts, icons, and other resources are loaded, information such as your IP address may be sent to the respective providers.',
+        'More about Google: See how Google uses information from sites that use its services and the Google Privacy Policy.',
+      ])
       expect(list.findAll('a').map(link => link.attributes('href'))).toEqual([
+        'https://support.google.com/analytics/answer/181881?hl=en',
         'https://policies.google.com/technologies/partner-sites',
         'https://policies.google.com/privacy',
-        'https://policies.google.com/privacy',
-        'https://developers.google.com/fonts/faq/privacy',
-        'https://www.jsdelivr.com/terms/privacy-policy',
-        'https://support.google.com/analytics/answer/181881?hl=en',
       ])
     } finally { wrapper.unmount() }
   })

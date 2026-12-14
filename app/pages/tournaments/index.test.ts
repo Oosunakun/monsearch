@@ -169,13 +169,19 @@ describe('大会情報のカレンダー', () => {
     consent.setCmpReady(null, true)
     await nextTick()
     expect(wrapper.find('iframe').exists()).toBe(false)
-    expect(wrapper.get('button').text()).toBe('Retry consent settings')
+    expect(wrapper.get('button').text()).toBe('Reload consent settings')
+    expect(wrapper.get('.calendar-placeholder > .consent-access > .consent-notice').text()).toBe('Consent settings could not load.')
+    expect(wrapper.text()).not.toContain('The embedded calendar is hidden')
     await wrapper.get('button').trigger('click')
     expect(consent.retry).toHaveBeenCalledOnce()
 
     const link = wrapper.get('a[href="' + approvedUrl + '"]')
     expect(link.attributes()).toMatchObject({ href: approvedUrl, target: '_blank', rel: 'noopener noreferrer' })
-    expect(wrapper.get('a[href="https://policies.google.com/privacy"]').text()).toContain('Google')
+    const note = wrapper.get('.calendar-link-note')
+    expect(note.text()).toBe('Opening Google Calendar in a new tab sends information about your visit to Google. See Google\'s Privacy Policy for details.')
+    expect(note.get('a').attributes()).toMatchObject({
+      href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener noreferrer',
+    })
     const before = consent.view.value
     link.element.addEventListener('click', event => event.preventDefault())
     await link.trigger('click')
@@ -200,7 +206,7 @@ describe('大会情報のカレンダー', () => {
       const details = wrapper.findAll('[role="status"]')
       expect(details.map(item => item.text())).toEqual(['Consent settings could not be saved.'])
       const retry = wrapper.get('button')
-      expect(retry.text()).toBe('Retry consent settings')
+      expect(retry.text()).toBe('Reload consent settings')
       await retry.trigger('click')
       expect(consent.retry).toHaveBeenCalledOnce()
     } finally { wrapper.unmount() }
@@ -221,6 +227,7 @@ describe('大会情報のカレンダー', () => {
     const link = content.get('a[href="' + approvedUrl + '"]')
     expect(frame.element.compareDocumentPosition(link.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(link.text()).toBe('カレンダーを別タブで開く')
+    expect(content.get('.calendar-link-note').text()).toBe('別タブで開くと、アクセスに関する情報がGoogleへ送信されます。詳しくはGoogleのプライバシーポリシーをご確認ください。')
     expect(link.attributes()).toMatchObject({ href: approvedUrl, target: '_blank', rel: 'noopener noreferrer' })
     expect(link.findAll('[data-icon]').map(icon => icon.attributes('data-icon')))
       .toEqual(['mdi-web', 'mdi-open-in-new'])

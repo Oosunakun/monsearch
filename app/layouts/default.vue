@@ -70,7 +70,7 @@ watch(mdAndUp, (isDesktop) => {
     <v-main class="bg-background" d-flex flex-column style="min-height: 100vh;">
       <v-container fluid class="pa-4">
         <slot></slot>
-        <ConsentSettingsAccess :consent="$consent" :compact-fault="route.name === 'tournaments'" />
+        <ConsentSettingsAccess :consent="$consent" :announce-fault="route.name !== 'tournaments'" />
       </v-container>
     </v-main>
   </v-app>

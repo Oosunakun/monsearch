@@ -21,7 +21,7 @@ mockNuxtImport('useQuickSearch', () => () => ({
 }))
 
 describe('通常レイアウト', () => {
-  it.each([['tournaments', true], ['cards', false]])('%sで共通設定を配置し、障害表示の粒度を選ぶ', (name, compact) => {
+  it.each([['tournaments', false], ['cards', true]])('%sで共通設定を配置し、フッターのライブ通知を制御する', (name, announce) => {
     route.value = { name }
     const wrapper = mount(DefaultLayout, {
       slots: { default: '<section data-testid="page">検索ページ</section>' },
@@ -35,7 +35,7 @@ describe('通常レイアウト', () => {
     expect(wrapper.get('[data-testid="page"]').text()).toBe('検索ページ')
     const access = wrapper.getComponent(ConsentSettingsAccess)
     expect(access.props('errorPage')).toBe(false)
-    expect(access.props('compactFault')).toBe(compact)
+    expect(access.props('announceFault')).toBe(announce)
     wrapper.unmount()
   })
 })

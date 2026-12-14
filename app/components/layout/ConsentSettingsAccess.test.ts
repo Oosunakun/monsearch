@@ -87,7 +87,7 @@ describe('共通同意設定の導線', () => {
     expect(consent.view.value.allowed).toEqual({ analytics: false, calendar: false })
     await nextTick()
     expect(wrapper.get('[role="status"]').text()).toContain('同意設定を読み取れませんでした')
-    expect(wrapper.get('button').text()).toBe('同意設定を再試行')
+    expect(wrapper.get('button').text()).toBe('同意設定を再読み込み')
     await wrapper.get('button').trigger('click')
     expect(consent.retry).toHaveBeenCalledOnce()
     expect(consent.showSettings).not.toHaveBeenCalled()
@@ -109,26 +109,38 @@ describe('共通同意設定の導線', () => {
     wrapper.unmount()
   })
 
-  it('簡潔表示は詳細を繰り返さず、同じデザインのボタンで再試行できる', async () => {
+  it('同じ障害案内を両箇所でボタンの下に表示し、ライブ通知は1箇所にする', async () => {
     language('en-US')
     const consent = await consentState('jp', { kind: 'corrupt' })
-    const wrapper = mount(ConsentSettingsAccess, {
-      props: { consent, compactFault: true },
+    const wrapper = mount({
+      components: { ConsentSettingsAccess },
+      setup: () => ({ consent }),
+      template: '<ConsentSettingsAccess :consent="consent" /><ConsentSettingsAccess :consent="consent" :announce-fault="false" />',
+    }, {
       attachTo: document.body,
       global: { plugins: [createVuetify({ components: { VBtn } })] },
     })
     try {
       await nextTick()
-      expect(wrapper.get('p').text()).toBe('Consent settings are temporarily unavailable.')
-      expect(wrapper.find('[role="status"]').exists()).toBe(false)
-      const button = wrapper.get('button')
-      expect(wrapper.getComponent(VBtn).props()).toMatchObject({ variant: 'flat', density: 'compact', block: false })
-      expect(button.classes()).toEqual(expect.arrayContaining(['consent-settings-btn', 'font-weight-medium']))
-      expect(button.text()).toBe('Retry consent settings')
-      button.element.focus()
-      expect(document.activeElement).toBe(button.element)
-      await button.trigger('click')
-      expect(consent.retry).toHaveBeenCalledOnce()
+      const controls = wrapper.findAllComponents(ConsentSettingsAccess)
+      expect(controls).toHaveLength(2)
+      expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
+      for (const control of controls) {
+        const button = control.get('button')
+        const notice = control.get('.consent-notice')
+        expect(control.getComponent(VBtn).props()).toMatchObject({
+          variant: 'flat', density: 'compact', prependIcon: 'mdi-reload', block: false,
+        })
+        expect(button.classes()).toEqual(expect.arrayContaining(['consent-settings-btn', 'font-weight-medium']))
+        expect(button.text()).toBe('Reload consent settings')
+        expect(button.element.nextElementSibling).toBe(notice.element)
+        expect(notice.text()).toBe('Consent settings could not be read.')
+        button.element.focus()
+        expect(document.activeElement).toBe(button.element)
+        await button.trigger('click')
+      }
+      expect(consent.retry).toHaveBeenCalledTimes(2)
+      expect(consent.showSettings).not.toHaveBeenCalled()
     } finally { wrapper.unmount() }
   })
 

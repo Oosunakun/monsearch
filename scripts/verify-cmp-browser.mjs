@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const appMode = process.argv.includes('--app')
+const faultMode = process.argv.includes('--consent-faults')
+const appMode = faultMode || process.argv.includes('--app')
 const target = appMode ? root : path.join(root, 'tests', 'fixtures', 'consent-browser')
 const browserPath = process.env.ANALYTICS_BROWSER_PATH
   || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
@@ -136,14 +137,17 @@ function button(page, name) {
   return page.getByRole('button', { name, exact: true })
 }
 
-async function expectCmpCopy(page, { banner, open, descriptions, close }) {
+async function expectCmpCopy(page, { title, banner, open, descriptions, calendar, close }) {
   const description = page.locator('.cm__desc')
   await description.waitFor()
   assert.equal(await description.innerHTML(), banner.join('<br>'))
+  assert.equal(await page.locator('.cm__title').textContent(), title)
   await button(page, open).click()
   const preferenceDescriptions = page.locator('.pm__section-desc')
   await preferenceDescriptions.first().waitFor({ state: 'attached' })
   assert.deepEqual(await preferenceDescriptions.allTextContents(), descriptions)
+  assert.equal(await page.locator('.pm__title').textContent(), title)
+  await page.getByRole('checkbox', { name: calendar, exact: true }).waitFor()
   await button(page, close).waitFor()
   await page.keyboard.press('Escape')
 }
@@ -246,7 +250,7 @@ async function verifyApp(browser, origin) {
     assert.equal(await analytics.isChecked(), false)
     await analytics.focus()
     await page.keyboard.press('Space')
-    const calendar = page.getByRole('checkbox', { name: 'Tournament calendar' })
+    const calendar = page.getByRole('checkbox', { name: 'Calendar' })
     assert.equal(await calendar.isChecked(), false)
     const save = button(page, 'Save settings')
     await save.focus()
@@ -285,7 +289,7 @@ async function verifyApp(browser, origin) {
       }
       await settings(page).click()
       const analytics = page.getByRole('checkbox', { name: 'Analytics' })
-      const calendar = page.getByRole('checkbox', { name: 'Tournament calendar' })
+      const calendar = page.getByRole('checkbox', { name: 'Calendar' })
       await analytics.waitFor()
       await expectAppConsent(page, { region: 'jp', analytics: true, calendar: true })
       assert.equal(await analytics.isChecked(), false)
@@ -330,10 +334,12 @@ async function verifyApp(browser, origin) {
     assert.doesNotMatch(await response.text(), /<details\b[^>]*lang="en"/)
     await expectCmpCopy(page, {
       banner: [
-        '当サイトでは、Google Analyticsによるアクセス解析やGoogle カレンダーの表示に伴い、アクセスに関する情報がGoogleへ送信されます。',
-        '各サービスの利用について個別に選択できます。',
+        '当サイトでは、Google AnalyticsやGoogle カレンダーの表示に伴い、アクセスに関する情報がGoogleへ送信されます。',
+        '各サービスについて、情報をGoogleへ送信するかどうかを個別に設定できます。',
       ],
+      title: '同意設定',
       open: '個別設定',
+      calendar: 'カレンダー',
       descriptions: [
         'Google Analyticsによるサイト利用の計測を許可します。',
         'Google カレンダーの読み込みによる、アクセス情報の送信を許可します。',
@@ -366,7 +372,7 @@ async function verifyApp(browser, origin) {
     })
     await expectAppConsent(page, { error: 'storage', analytics: false, calendar: false })
     await page.evaluate(() => { window.fixtureBlockRead = false })
-    await access(page).getByRole('button', { name: '同意設定を再試行', exact: true }).click()
+    await access(page).getByRole('button', { name: '同意設定を再読み込み', exact: true }).click()
     await button(page, '設定を保存').click()
     await expectAppConsent(page, { error: null, analytics: false, calendar: false })
     assert.equal(f.regionRequests.length, 1)
@@ -397,7 +403,7 @@ async function verifyApp(browser, origin) {
     const chunks = assets(page)
     await page.goto(origin + missing)
     await expectAppConsent(page, { region: 'jp', error: 'storage', analytics: false, calendar: false })
-    const retry = access(page).getByRole('button', { name: 'Retry consent settings' })
+    const retry = access(page).getByRole('button', { name: 'Reload consent settings' })
     await retry.waitFor()
     assert.deepEqual(chunks, [])
     await retry.click()
@@ -417,7 +423,7 @@ async function verifyApp(browser, origin) {
     await page.goto(origin + '/about')
     await expectAppConsent(page, { region: 'jp', error: 'storage', analytics: false, calendar: false })
     await page.evaluate(() => { window.fixtureBlockRead = false })
-    await access(page).getByRole('button', { name: 'Retry consent settings' }).click()
+    await access(page).getByRole('button', { name: 'Reload consent settings' }).click()
     await button(page, 'Save settings').click()
     await expectAppConsent(page, { error: null, analytics: false, calendar: true })
     await settings(page).waitFor()
@@ -515,6 +521,84 @@ async function verifyApp(browser, origin) {
   })
 }
 
+async function verifyConsentFaultApp(browser, origin) {
+  const cases = [
+    { locale: 'ja-JP', viewport: { width: 390, height: 844 }, settings: '同意設定',
+      retry: '同意設定を再読み込み', notice: '同意設定を読み取れませんでした。', close: '閉じる', save: '設定を保存' },
+    { locale: 'en-US', viewport: { width: 1280, height: 900 }, settings: 'Consent settings',
+      retry: 'Reload consent settings', notice: 'Consent settings could not be read.', close: 'Close', save: 'Save settings' },
+  ]
+  const typography = element => {
+    const { fontFamily, fontSize, fontWeight, color, lineHeight } = getComputedStyle(element)
+    return { fontFamily, fontSize, fontWeight, color, lineHeight }
+  }
+  const buttonStyle = (element, iconClass) => {
+    const style = getComputedStyle(element)
+    const icon = element.querySelector(iconClass)
+    const properties = ['backgroundColor', 'color', 'border', 'fontFamily', 'fontSize', 'fontWeight', 'borderRadius', 'padding']
+    return {
+      ...Object.fromEntries(properties.map(property => [property, style[property]])),
+      height: element.getBoundingClientRect().height,
+      iconSize: getComputedStyle(icon).fontSize,
+    }
+  }
+
+  for (const copy of cases) {
+    await withFixture(browser, origin, 'app corrupt consent layout and keyboard recovery: ' + copy.locale,
+      { region: 'jp', seed: savedChoice([]), locale: copy.locale, viewport: copy.viewport }, async (page, f) => {
+        await page.goto(origin + '/tournaments')
+        await expectAppConsent(page, { region: 'jp', error: null, analytics: false, calendar: false })
+        const pageAccess = page.locator('#tournament-calendar .consent-access')
+        const reference = await pageAccess.getByRole('button', { name: copy.settings, exact: true })
+          .evaluate(buttonStyle, '.mdi-cog')
+        const noticeStyle = await page.locator('.calendar-placeholder > p').evaluate(typography)
+        const noteSpacing = await page.locator('.calendar-link-note').evaluate(el =>
+          el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom)
+        await page.evaluate(() => {
+          const saved = JSON.parse(localStorage.getItem('monsearch_consent'))
+          saved.expirationTime = String(saved.expirationTime)
+          localStorage.setItem('monsearch_consent', JSON.stringify(saved))
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+        await expectAppConsent(page, { error: 'storage', analytics: false, calendar: false })
+        const notices = page.locator('.consent-access .consent-notice')
+        assert.deepEqual(await notices.allTextContents(), [copy.notice, copy.notice])
+        assert.equal(await page.locator('.consent-access [role="status"]').count(), 1)
+        assert.equal(await pageAccess.getByRole('status').textContent(), copy.notice)
+        const buttons = page.getByRole('button', { name: copy.retry, exact: true })
+        assert.equal(await buttons.count(), 2)
+
+        for (const [index, retry] of (await buttons.all()).entries()) {
+          assert.deepEqual(await retry.evaluate(buttonStyle, '.mdi-reload'), reference)
+          const layout = await retry.evaluate(el => {
+            const control = el.getBoundingClientRect()
+            const notice = el.nextElementSibling
+            return { gap: notice.getBoundingClientRect().top - control.bottom,
+              inViewport: control.left >= 0 && control.right <= document.documentElement.clientWidth }
+          })
+          assert(reference.height >= 44)
+          assert.equal(noteSpacing, 8)
+          assert.deepEqual(layout, { gap: noteSpacing, inViewport: true })
+          assert.deepEqual(await notices.nth(index).evaluate(typography), noticeStyle)
+          await retry.focus()
+          await page.keyboard.press('Tab')
+          await page.keyboard.press('Shift+Tab')
+          assert(await retry.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'))
+          await page.keyboard.press('Enter')
+          await button(page, copy.save).waitFor()
+          await button(page, copy.close).click()
+          await button(page, copy.save).waitFor({ state: 'hidden' })
+          await expectAppConsent(page, { error: 'storage' })
+        }
+        await buttons.last().click()
+        await button(page, copy.save).click()
+        await expectAppConsent(page, { error: null, analytics: false, calendar: false })
+        assert.equal(typeof (await record(page)).expirationTime, 'number')
+        assert.equal(f.regionRequests.length, 1, 'retry must stay in the current document')
+      })
+  }
+}
+
 async function verifyCalendarApp(browser, origin) {
   const tournaments = '/tournaments'
   const privacy = 'https://policies.google.com/privacy'
@@ -579,7 +663,7 @@ async function verifyCalendarApp(browser, origin) {
     assert.equal(requests.length, 0)
 
     const analytics = page.getByRole('checkbox', { name: 'Analytics' })
-    const calendar = page.getByRole('checkbox', { name: 'Tournament calendar' })
+    const calendar = page.getByRole('checkbox', { name: 'Calendar' })
     await calendarSettings(page).click()
     await analytics.check()
     await button(page, 'Save settings').click()
@@ -614,12 +698,12 @@ async function verifyCalendarApp(browser, origin) {
     await expectAppConsent(page, { error: 'save', analytics: false, calendar: true })
     const pageAccess = page.locator('#tournament-calendar .consent-access')
     const detailedFault = page.getByText('Consent settings could not be saved.', { exact: true })
-    await detailedFault.waitFor()
-    assert.equal(await detailedFault.count(), 1)
+    await detailedFault.first().waitFor()
+    assert.equal(await detailedFault.count(), 2)
     assert.equal(await pageAccess.getByRole('status').textContent(), 'Consent settings could not be saved.')
     assert.equal(await page.locator('.consent-access [role="status"]').count(), 1)
-    const footerAccess = page.locator('.consent-access').filter({ hasText: 'Consent settings are temporarily unavailable.' })
-    const footerRetry = footerAccess.getByRole('button', { name: 'Retry consent settings', exact: true })
+    const footerAccess = page.locator('.consent-access').filter({ has: page.locator('.consent-notice:not([role="status"])') })
+    const footerRetry = footerAccess.getByRole('button', { name: 'Reload consent settings', exact: true })
     await footerRetry.focus()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Shift+Tab')
@@ -644,7 +728,7 @@ async function verifyCalendarApp(browser, origin) {
     await expectAppConsent(page, { error: 'save', analytics: false, calendar: true })
 
     await page.evaluate(() => { window.fixtureBlockWrite = false })
-    await pageAccess.getByRole('button', { name: 'Retry consent settings', exact: true }).click()
+    await pageAccess.getByRole('button', { name: 'Reload consent settings', exact: true }).click()
     await analytics.uncheck()
     await button(page, 'Save settings').click()
     await expectAppConsent(page, { error: null, analytics: false, calendar: true })
@@ -679,7 +763,7 @@ async function verifyCalendarApp(browser, origin) {
     await page.route(url => url.pathname.endsWith('/cmp-ui.ts'), route => route.fulfill({ status: 503 }))
     await page.goto(origin + tournaments)
     await expectAppConsent(page, { region: 'unknown', error: 'cmp', analytics: false, calendar: false })
-    await page.locator('.calendar-placeholder').getByRole('button', { name: 'Retry consent settings' }).waitFor()
+    await page.locator('.calendar-placeholder').getByRole('button', { name: 'Reload consent settings' }).waitFor()
     await expectFrame(page, false)
     const link = calendarLink(page)
     assert.equal(await link.getAttribute('target'), '_blank')
@@ -741,8 +825,11 @@ try {
     await page.goto(origin, { waitUntil: 'domcontentloaded' })
     console.log((appMode ? 'monsearch: ' : 'IME fixture: ') + origin + ' — close the browser to finish.')
     await once(browser, 'disconnected')
+  } else if (faultMode) {
+    await verifyConsentFaultApp(browser, origin)
   } else if (appMode) {
     await verifyApp(browser, origin)
+    await verifyConsentFaultApp(browser, origin)
     await verifyCalendarApp(browser, origin)
   } else {
     await withFixture(browser, origin, 'JP gating and lazy CMP', { region: 'jp' }, async (page, f) => {
@@ -762,10 +849,12 @@ try {
       await page.clock.setFixedTime(new Date())
       await expectCmpCopy(page, {
         banner: [
-          'On this site, information about your visit is sent to Google through Google Analytics and when Google Calendar is displayed.',
-          'You can choose whether to allow each service individually.',
+          'When you use Google Analytics or view Google Calendar on this site, information about your visit is sent to Google.',
+          'You can choose separately for each service whether to allow this information to be sent to Google.',
         ],
+        title: 'Consent settings',
         open: 'Settings',
+        calendar: 'Calendar',
         descriptions: [
           'Allow Google Analytics to measure how this site is used.',
           'Allow information about your visit to be sent to Google when Google Calendar is loaded.',
