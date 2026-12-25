@@ -10,6 +10,7 @@ export default defineVitestConfig({
     exclude: [
       ...configDefaults.exclude,
       '**/.memo/**',
+      '**/.cache/**',
     ],
     hookTimeout: 30000,
   }
