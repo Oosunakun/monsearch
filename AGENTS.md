@@ -21,6 +21,10 @@
 6. Query Data Specification系列の3文書だけで、検索意味論・Decision履歴・改訂候補を理解できるようにする。系列外の資料との照合や、系列外のDecision番号だけに依存する説明を避ける。
 7. 系列外の関連資料は調査・検証に利用できる。正式Specificationに必要な規則は、該当文書に明記する。
 
+## Test Design
+
+テストの作成・変更・レビューとTimeout調査では、[テスト設計ガイドライン](docs/architecture/test-design-guidelines.md) を参照し、[test-design-review](.agents/skills/test-design-review/SKILL.md) の手順を適用する。検証成果物の扱いは [verification成果物のGit管理方針](docs/architecture/verification-evidence-management.md) に従う。
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
