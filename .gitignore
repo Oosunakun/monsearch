@@ -54,5 +54,8 @@ reference/
 # Memo files
 .memo/
 
+# Project temporary work files
+/.work/
+
 # Codex files
 .codex/

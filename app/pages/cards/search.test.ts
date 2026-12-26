@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref, watch } from 'vue'
+import { defineComponent, h, nextTick, ref, watch } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import SearchPage from './search.vue'
 import SearchSlotSelector from '~~/app/components/cards/search/shared/SearchSlotSelector.vue'
@@ -18,6 +18,7 @@ import SearchFieldAdditionalAttack from '~~/app/components/cards/search/equipmen
 import SearchFieldAdditionalCharge from '~~/app/components/cards/search/equipment/SearchFieldAdditionalCharge.vue'
 import SearchFieldLimit from '~~/app/components/cards/search/land/SearchFieldLimit.vue'
 import SearchFieldReferenceLabel from '~~/app/components/cards/search/other/SearchFieldReferenceLabel.vue'
+import SearchFieldAbilitySlotItem from '~~/app/components/cards/search/unit/SearchFieldAbilitySlotItem.vue'
 import SearchFieldAbilitySlotSpell from '~~/app/components/cards/search/unit/SearchFieldAbilitySlotSpell.vue'
 import SearchFieldCharge from '~~/app/components/cards/search/unit/SearchFieldCharge.vue'
 import SearchFieldHero from '~~/app/components/cards/search/unit/SearchFieldHero.vue'
@@ -55,7 +56,14 @@ vi.mock('~~/app/composables/useCardSearchForm', async (importOriginal) => {
 describe('card search page', () => {
   const wrappers: Array<Awaited<ReturnType<typeof mountSuspended>>> = []
   const mountSearch = async (hydrating = true, stubSlotOverlays = false) => {
-    const slotOverlay = { template: '<div><slot /></div>' }
+    const slotOverlay = defineComponent({
+      inheritAttrs: false,
+      props: { modelValue: Boolean },
+      emits: ['update:modelValue'],
+      setup(props, { slots }) {
+        return () => props.modelValue ? h('div', slots.default?.()) : null
+      },
+    })
     useNuxtApp().isHydrating = hydrating
     const wrapper = await mountSuspended(SearchPage, {
       global: {
@@ -649,11 +657,34 @@ describe('card search page', () => {
 
   it('navigates UI-selected slots with their logical query alias', async () => {
     const wrapper = await mountSearch(false, true)
-    const slotSelector = wrapper.findComponent(SearchSlotSelector)
-    const incrementButton = slotSelector.findAllComponents({ name: 'VBtn' })
-      .find(button => button.props('icon') === 'mdi-plus')
+    const slotSelector = wrapper.getComponent(SearchFieldAbilitySlotItem).getComponent(SearchSlotSelector)
+    const clickButton = async (label: string) => {
+      const button = slotSelector.findAll('button').find(button => button.text() === label)
+      if (!button) throw new Error(`「${label}」ボタンが見つかりません`)
+      await button.trigger('click')
+    }
+
+    expect(slotSelector.props('match')).toBe('or')
+    expect(slotSelector.props('slots')).toEqual({})
+    expect(wrapper.find('.selector-list').exists()).toBe(false)
+    expect(slotSelector.findAllComponents({ name: 'VBtn' }).some(button => button.props('icon') === 'mdi-plus')).toBe(false)
+
+    await clickButton('アイテム枠を選択')
+    expect(wrapper.findAll('.selector-list')).toHaveLength(1)
+    const list = slotSelector.get('.selector-list')
+    const row = list.findAll(':scope > div').find(row => row.get('span').text() === 'アイテム')
+    const incrementButton = row?.findAllComponents({ name: 'VBtn' })
+      .find((button: { props: (key: string) => unknown }) => button.props('icon') === 'mdi-plus')
     expect(incrementButton).toBeDefined()
+    expect(push).not.toHaveBeenCalled()
     await incrementButton!.trigger('click')
+    expect(row!.get('.slot-count-display').text()).toBe('1')
+    expect(form.value.abilityItemSlots.slots).toEqual({ multi: 1 })
+
+    await clickButton('完了')
+    expect(wrapper.find('.selector-list').exists()).toBe(false)
+    expect(form.value.abilityItemSlots.slots).toEqual({ multi: 1 })
+    expect(push).not.toHaveBeenCalled()
     await getSearchButton(wrapper).trigger('click')
 
     expect(push).toHaveBeenCalledWith({ path: '/cards', query: { is: 'multi:1' } })
