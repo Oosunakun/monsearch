@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { writeFile, unlink } from 'node:fs/promises'
+import { mkdir, open, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { createApp, createError, defineEventHandler, toWebHandler } from 'h3'
 import { createCardsJsonHandler } from '~~/dev/cardsJsonHandler'
@@ -153,10 +154,17 @@ describe('正常更新', () => {
     expect(fixedProduct.buildProductSearchLocation('unknown')).toBeUndefined()
 
     if (scenario.targetDataset === 'cards') {
-      const filePath = resolve('specs/016-decouple-search-test-data/verification/logs', `scenario-${randomUUID()}.json`)
+      const directory = fileURLToPath(new URL('../../.work/tests/master-data-updates/', import.meta.url))
+      await mkdir(directory, { recursive: true })
+      const filePath = resolve(directory, `scenario-${randomUUID()}.json`)
       const bytes = JSON.stringify(bundle.file)
+      const file = await open(filePath, 'wx')
       try {
-        await writeFile(filePath, bytes)
+        try {
+          await file.writeFile(bytes)
+        } finally {
+          await file.close()
+        }
         const handler = toWebHandler(createApp().use('/data/cards.json', createCardsJsonHandler(filePath)))
         expect(await (await handler(new Request('http://localhost/data/cards.json'))).text()).toBe(bytes)
       } finally { await unlink(filePath) }
